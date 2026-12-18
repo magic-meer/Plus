@@ -1,0 +1,60 @@
+specs:
+  - name: ur-bpe-16k
+    algorithm: bpe
+    vocab_size: 16384
+    corpus: urdu
+    pretokenizer: urdu
+    policy:
+      fold_presentation_forms: true
+      unify_yeh_kaf: true
+      strip_diacritics: true
+      zwnj: space
+
+  - name: ur-bpe-32k
+    algorithm: bpe
+    vocab_size: 32768
+    corpus: urdu
+    pretokenizer: urdu
+    policy:
+      fold_presentation_forms: true
+      unify_yeh_kaf: true
+      strip_diacritics: true
+      zwnj: space
+
+  - name: ur-bpe-48k
+    algorithm: bpe
+    vocab_size: 49152
+    corpus: urdu
+    pretokenizer: urdu
+    policy:
+      fold_presentation_forms: true
+      unify_yeh_kaf: true
+      strip_diacritics: true
+      zwnj: space
+
+  - name: multi-bpe-32k
+    algorithm: bpe
+    vocab_size: 32768
+    corpus: multilingual
+    pretokenizer: gpt4
+    policy:
+      fold_presentation_forms: true
+      unify_yeh_kaf: true
+      strip_diacritics: true
+      zwnj: space
+
+  - name: ur-unigram-32k
+    algorithm: unigram
+    vocab_size: 32768
+    corpus: urdu
+    pretokenizer: urdu
+    policy:
+      fold_presentation_forms: true
+      unify_yeh_kaf: true
+      strip_diacritics: true
+      zwnj: space
+
+  - name: byte-control
+    algorithm: byte
+    vocab_size: 256
+    corpus: urdu
