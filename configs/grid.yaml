@@ -1,6 +1,10 @@
 tokenizers:
+  - ur-bpe-16k
   - ur-bpe-32k
+  - ur-bpe-48k
   - multi-bpe-32k
+  - ur-unigram-32k
+  - byte-control
 models:
   proxy-30m: configs/model_proxy.yaml
 budgets:

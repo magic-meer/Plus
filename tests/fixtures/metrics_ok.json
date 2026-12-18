@@ -1,0 +1,25 @@
+{
+  "run_id": "ur-bpe-32k__proxy-30m__equal_bytes__s0",
+  "tokenizer": "ur-bpe-32k",
+  "tokenizer_sha": "9f2c1d3e4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5",
+  "model": "proxy-30m",
+  "model_params_nonemb": 30123456,
+  "model_params_total": 63456789,
+  "seed": 0,
+  "budget": "equal_bytes",
+  "tokens_seen": 16384000,
+  "bytes_seen": 49152000,
+  "flops": 2.9616e18,
+  "val_bpb": 1.2345,
+  "val_bpb_by_domain": {
+    "wikipedia": 1.1987,
+    "flores": 1.3102
+  },
+  "train_loss_first": 9.8765,
+  "train_loss_last": 2.3456,
+  "wall_time_s": 4321.5,
+  "gpu": "T4",
+  "git_sha": "e7f43e5a1b2c3d4e5f60718293a4b5c6d7e8f9a0",
+  "config_hash": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+  "status": "ok"
+}

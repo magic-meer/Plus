@@ -275,15 +275,22 @@ def _write_checkpoint(
     cfg: ModelConfig,
     step: int,
     metrics: dict,
+    extra: dict | None = None,
 ) -> Path:
     run_dir.mkdir(parents=True, exist_ok=True)
     path = run_dir / "ckpt.pt"
-    torch.save(
-        {"step": step, "config": asdict(cfg), "model": model.state_dict(), "optim": opt.state_dict()},
-        path,
-    )
+    payload = {"step": step, "config": asdict(cfg), "model": model.state_dict(), "optim": opt.state_dict()}
+    payload.update(extra or {})
+    torch.save(payload, path)
     (run_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     return path
+
+
+def _load_checkpoint(run_dir: Path) -> dict | None:
+    path = run_dir / "ckpt.pt"
+    if not path.exists():
+        return None
+    return torch.load(path, map_location="cpu", weights_only=True)
 
 
 def train(
@@ -326,17 +333,35 @@ def train(
     eval_every = cfg.eval_every or max(1, cfg.max_steps // 4)
     config_hash = hashlib.sha256(json.dumps(asdict(cfg), sort_keys=True).encode()).hexdigest()
 
-    initial_loss, initial_tokens = _eval_loss(model, valid_ids, cfg, cos, sin, device, dtype)
-    initial_val_bpb = bits_per_byte(initial_loss, initial_tokens, valid_bytes)
-    best_val_bpb = initial_val_bpb
-    val_bpb = initial_val_bpb
+    state = _load_checkpoint(run_dir)
+    losses: list[float] = []
+    history: list[dict] = []
+    start_step = 0
+    if state is None:
+        initial_loss, initial_tokens = _eval_loss(model, valid_ids, cfg, cos, sin, device, dtype)
+        initial_val_bpb = bits_per_byte(initial_loss, initial_tokens, valid_bytes)
+        best_val_bpb = initial_val_bpb
+        val_bpb = initial_val_bpb
+    else:
+        if state["config"].get("seed") != cfg.seed:
+            raise ValueError("checkpoint seed does not match config seed")
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["optim"])
+        if state.get("scaler"):
+            scaler.load_state_dict(state["scaler"])
+        gen.set_state(state["gen"])
+        start_step = state["step"]
+        losses = state["losses"]
+        history = state["history"]
+        initial_val_bpb = state["initial_val_bpb"]
+        best_val_bpb = state["best_val_bpb"]
+        val_bpb = state["val_bpb"]
+        start -= state["wall_time_s"]
     tokens_seen = 0
     bytes_seen = 0
     flops = 0.0
-    losses: list[float] = []
-    history: list[dict] = []
 
-    def snapshot() -> dict:
+    def snapshot(status: str = "ok") -> dict:
         return {
             "run_id": run_dir.name,
             "tokenizer": str(tokenizer_path),
@@ -358,12 +383,26 @@ def train(
             "gpu": gpu,
             "git_sha": _git_sha(),
             "config_hash": config_hash,
-            "status": "ok",
+            "status": status,
             "val_history": history,
         }
 
+    def checkpoint_state() -> dict:
+        return {
+            "gen": gen.get_state(),
+            "scaler": scaler.state_dict(),
+            "losses": losses,
+            "history": history,
+            "initial_val_bpb": initial_val_bpb,
+            "best_val_bpb": best_val_bpb,
+            "val_bpb": val_bpb,
+            "wall_time_s": time.perf_counter() - start,
+        }
+
     seqs_per_step = max(1, cfg.batch_tokens // cfg.context)
-    for step, (x, y) in enumerate(_batch_stream(train_ids, cfg, gen)):
+    remaining = max(0, cfg.max_steps - start_step)
+    for offset, (x, y) in zip(range(remaining), _batch_stream(train_ids, cfg, gen)):
+        step = start_step + offset
         lr = _lr_at(step, cfg)
         for group in opt.param_groups:
             group["lr"] = lr
@@ -387,7 +426,7 @@ def train(
             best_val_bpb = min(best_val_bpb, val_bpb)
             history.append({"step": done, "val_bpb": val_bpb, "train_loss": losses[-1], "lr": lr})
         if cfg.checkpoint_every and done % cfg.checkpoint_every == 0:
-            _write_checkpoint(run_dir, model, opt, cfg, done, snapshot())
+            _write_checkpoint(run_dir, model, opt, cfg, done, snapshot("running"), checkpoint_state())
 
     final_loss, final_tokens = _eval_loss(model, valid_ids, cfg, cos, sin, device, dtype)
     val_bpb = bits_per_byte(final_loss, final_tokens, valid_bytes)
@@ -395,7 +434,7 @@ def train(
     history.append(
         {"step": cfg.max_steps, "val_bpb": val_bpb, "train_loss": losses[-1], "lr": _lr_at(cfg.max_steps - 1, cfg)}
     )
-    checkpoint = _write_checkpoint(run_dir, model, opt, cfg, cfg.max_steps, snapshot())
+    checkpoint = _write_checkpoint(run_dir, model, opt, cfg, cfg.max_steps, snapshot(), checkpoint_state())
     return RunResult(
         final_val_bpb=val_bpb,
         best_val_bpb=best_val_bpb,
