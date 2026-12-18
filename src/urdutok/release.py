@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-SKIP_DIRS = frozenset({"data", "runs", "third_party", ".git"})
+SKIP_DIRS = frozenset({"data", "runs", "third_party", ".git", ".venv"})
 
 
 def _sha256(path: Path) -> str:
@@ -21,7 +21,12 @@ def manifest(project_dir: Path) -> dict[str, str]:
     project_dir = Path(project_dir)
     entries: dict[str, str] = {}
     for root, dirs, files in os.walk(project_dir):
-        dirs[:] = sorted(directory for directory in dirs if directory not in SKIP_DIRS)
+        at_root = not Path(root).relative_to(project_dir).parts
+        dirs[:] = sorted(
+            directory
+            for directory in dirs
+            if not (at_root and directory in SKIP_DIRS)
+        )
         for name in sorted(files):
             path = Path(root) / name
             entries[path.relative_to(project_dir).as_posix()] = _sha256(path)

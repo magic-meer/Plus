@@ -121,8 +121,10 @@ PY
 ```
 
 `manifest` walks the tree in sorted order and skips `data/`, `runs/`,
-`third_party/` and `.git` only, as specified, so run it on a clean checkout
-rather than on a working tree that holds a virtual environment or caches.
+`third_party/`, `.git` and `.venv` at the project root only. A nested directory
+with one of those names, such as `src/urdutok/data/`, is hashed like any other
+source directory. Other local directories (for example `__pycache__`) are still
+hashed, so run it on a clean checkout.
 
 ## 9. Checks
 

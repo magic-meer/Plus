@@ -14,11 +14,22 @@ def test_manifest_stable_and_sensitive(tmp_path):
 
 def test_manifest_skips_data_runs_third_party_and_git(tmp_path):
     (tmp_path / "keep.txt").write_text("x")
-    for name in ("data", "runs", "third_party", ".git"):
+    for name in ("data", "runs", "third_party", ".git", ".venv"):
         skipped = tmp_path / name
         skipped.mkdir()
         (skipped / "secret.bin").write_bytes(b"x")
     assert set(manifest(tmp_path)) == {"keep.txt"}
+
+
+def test_manifest_skips_only_root_level_directories(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "raw.bin").write_bytes(b"x")
+    nested = tmp_path / "src" / "data"
+    nested.mkdir(parents=True)
+    (nested / "code.py").write_text("x")
+    paths = manifest(tmp_path)
+    assert "src/data/code.py" in paths
+    assert "data/raw.bin" not in paths
 
 
 def test_manifest_paths_are_sorted_relative_posix(tmp_path):
