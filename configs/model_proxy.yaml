@@ -1,0 +1,13 @@
+depth: 8
+width: 576
+heads: 8
+kv_heads: 4
+context: 512
+lr: 6.0e-4
+warmup: 40
+max_steps: 2000
+batch_tokens: 8192
+budget: equal_bytes
+seed: 0
+checkpoint_every: 200
+eval_every: 100
