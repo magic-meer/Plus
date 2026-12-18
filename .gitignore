@@ -1,4 +1,5 @@
 .superpowers/
+.worktrees/
 data/
 runs/
 third_party/
