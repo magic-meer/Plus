@@ -9,6 +9,7 @@
   "budget": "equal_bytes",
   "tokens_seen": 16384000,
   "bytes_seen": 49152000,
+  "target_bytes": 50000000,
   "flops": 2.9616e18,
   "val_bpb": 1.2345,
   "val_bpb_by_domain": {

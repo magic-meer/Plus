@@ -18,8 +18,10 @@ model runs: `uv sync --extra train`. Nothing in the CPU test suite needs them.
 The pipeline is a library (`src/urdutok/data/`), not a CLI. Run the stages in
 this order, configured by `configs/data.yaml`:
 
-1. `ingest_wikipedia(out_dir)` downloads the Urdu Wikipedia dump and writes
-   `wikipedia-ur.jsonl` plus a SHA 256 manifest.
+1. `ingest_wikipedia(out_dir, config="20231101.ur")` downloads a Wikipedia dump
+   and writes `wikipedia-<lang>.jsonl` plus a SHA 256 manifest. The multilingual
+   mixture also needs `20231101.en` and `20231101.hi`; `ingest_text_file(source,
+   path, out_dir)` ingests CC-100 style plain text, one document per line.
 2. `clean_docs(docs, NormalizePolicy(...))` applies the normalization policy
    (NFKC presentation form folding, yeh and kaf unification, diacritic removal,
    ZWNJ handling) and drops non Urdu documents below the configured ratio.
@@ -38,26 +40,38 @@ Put the FLORES devtest files under `data/raw/flores200/devtest/` (`urd_Arab` and
 Specs live in `configs/tokenizers.yaml`:
 
 The trainer reads plain text, one document per line, so first flatten the
-processed JSONL:
+processed JSONL. The multilingual arm trains on the interleaved Urdu, English
+and Hindi mixture from `mix_multilingual`; every Urdu-only arm trains on the
+Urdu corpus:
 
 ```bash
 .venv/bin/python - <<'PY'
 import json
 from pathlib import Path
-from urdutok.tokenizer.train import load_specs, train_tokenizer
+from urdutok.tokenizer.train import load_specs, mix_multilingual, train_tokenizer
 
-docs = [json.loads(line) for line in Path("data/processed/train.jsonl").read_text(encoding="utf-8").splitlines()]
-corpus = Path("data/processed/train.txt")
-corpus.write_text("\n".join(doc["text"] for doc in docs), encoding="utf-8")
+def text_of(path):
+    docs = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines()]
+    return "\n".join(doc["text"] for doc in docs)
+
+processed = Path("data/processed")
+urdu = processed / "train.txt"
+urdu.write_text(text_of(processed / "train.jsonl"), encoding="utf-8")
+english = processed / "english.txt"
+english.write_text(text_of("data/raw/wiki-en/wikipedia-en.jsonl"), encoding="utf-8")
+hindi = processed / "hindi.txt"
+hindi.write_text(text_of("data/raw/wiki-hi/wikipedia-hi.jsonl"), encoding="utf-8")
+multilingual = mix_multilingual(urdu, {"en": english, "hi": hindi}, processed / "train_multilingual.txt")
 
 for spec in load_specs(Path("configs/tokenizers.yaml")):
+    corpus = multilingual if spec.corpus == "multilingual" else urdu
     path = train_tokenizer(spec, corpus, Path("data/tokenizers") / spec.name)
     print(spec.name, path)
 PY
 ```
 
-The multilingual arm is built by mixing the Urdu corpus with equal byte budgets
-of English and Hindi via `mix_multilingual`. Tokenizer training is deterministic.
+`mix_multilingual` keeps equal byte budgets per language. Tokenizer training is
+deterministic.
 
 ## 4. Frontier audit
 

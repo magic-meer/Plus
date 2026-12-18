@@ -1,3 +1,4 @@
+import importlib
 import json
 import math
 from dataclasses import asdict
@@ -63,6 +64,18 @@ def _sentiment_csv(tmp_path):
 def test_finetune_returns_accuracy(tmp_path):
     accuracy = finetune(_tiny_checkpoint(tmp_path), _sentiment_csv(tmp_path), seed=0)
     assert 0.0 <= accuracy <= 1.0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("module_name", ["generation", "sentiment"])
+def test_tokenizer_resolves_from_run_dir_not_metrics(tmp_path, module_name):
+    module = importlib.import_module(f"urdutok.eval.{module_name}")
+    checkpoint = _tiny_checkpoint(tmp_path)
+    (tmp_path / "metrics.json").write_text(json.dumps({"tokenizer": "arm-name"}), encoding="utf-8")
+    assert module._load_tokenizer(checkpoint) is not None
+    (tmp_path / "tokenizer.json").unlink()
+    with pytest.raises(FileNotFoundError, match="tokenizer.json"):
+        module._load_tokenizer(checkpoint)
 
 
 def test_rate_averages_raters_per_prompt(tmp_path):

@@ -18,6 +18,7 @@ def _load_paths(config: dict) -> dict:
         for name, path in config["models"].items()
     }
     paths["flops_target"] = config.get("flops_target")
+    paths["target_bytes"] = config.get("target_bytes")
     return paths
 
 
@@ -25,11 +26,16 @@ def _metrics_path(runs_dir: Path, run_id: str) -> Path:
     return runs_dir / run_id / "metrics.json"
 
 
+def _failure_path(runs_dir: Path, run_id: str) -> Path:
+    return runs_dir / run_id / "failure.json"
+
+
 def _is_done(path: Path) -> bool:
     try:
-        return json.loads(path.read_text(encoding="utf-8")).get("status") == "ok"
+        loaded = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return False
+    return isinstance(loaded, dict) and loaded.get("status") == "ok"
 
 
 def _write_failure(path: Path, run_id: str, exc: BaseException) -> None:
@@ -63,13 +69,15 @@ def main(argv: list[str] | None = None) -> None:
         if _is_done(metrics):
             print(f"{spec.run_id}\tskipped")
             continue
+        failure = _failure_path(runs_dir, spec.run_id)
         try:
             result = run(spec, paths)
         except Exception as exc:  # noqa: BLE001
             failures += 1
-            _write_failure(metrics, spec.run_id, exc)
+            _write_failure(failure, spec.run_id, exc)
             print(f"{spec.run_id}\tfailed: {exc}")
             continue
+        failure.unlink(missing_ok=True)
         print(f"{spec.run_id}\t{result.final_val_bpb:.4f}")
     if failures:
         raise SystemExit(1)

@@ -13,6 +13,8 @@ from urdutok.paths import RUNS_DIR
 if TYPE_CHECKING:
     from urdutok.model.train import RunResult
 
+BUDGETS = frozenset({"equal_bytes", "equal_flops"})
+
 SCHEMA_KEYS = (
     "run_id",
     "tokenizer",
@@ -24,6 +26,7 @@ SCHEMA_KEYS = (
     "budget",
     "tokens_seen",
     "bytes_seen",
+    "target_bytes",
     "flops",
     "val_bpb",
     "val_bpb_by_domain",
@@ -42,6 +45,7 @@ _NUMERIC_KEYS = (
     "model_params_total",
     "tokens_seen",
     "bytes_seen",
+    "target_bytes",
     "flops",
     "val_bpb",
     "train_loss_first",
@@ -73,6 +77,28 @@ def expand_grid(config: dict) -> list[RunSpec]:
     return list(specs.values())
 
 
+def derive_steps_for_bytes(target_bytes: int, bytes_per_token: float, batch_tokens: int) -> int:
+    if target_bytes <= 0 or bytes_per_token <= 0 or batch_tokens <= 0:
+        raise ValueError("target_bytes, bytes_per_token and batch_tokens must be positive")
+    return max(1, round(target_bytes / bytes_per_token / batch_tokens))
+
+
+def bytes_per_token(tokenizer_path: Path, corpus_path: Path) -> float:
+    from tokenizers import Tokenizer
+
+    tokenizer_file = Path(tokenizer_path) / "tokenizer.json"
+    tokenizer = Tokenizer.from_file(str(tokenizer_file))
+    text = "\n".join(
+        json.loads(line)["text"]
+        for line in Path(corpus_path).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    )
+    n_tokens = len(tokenizer.encode(text).ids)
+    if n_tokens == 0:
+        raise ValueError("tokenizer produced no tokens for the corpus")
+    return len(text.encode("utf-8")) / n_tokens
+
+
 def validate_metrics(d: dict) -> None:
     missing = sorted(set(SCHEMA_KEYS) - set(d))
     extra = sorted(set(d) - set(SCHEMA_KEYS))
@@ -84,7 +110,7 @@ def validate_metrics(d: dict) -> None:
             raise ValueError(f"{key} must be a finite number, got {value!r}")
 
 
-def metrics_record(spec: RunSpec, result: RunResult) -> dict:
+def metrics_record(spec: RunSpec, result: RunResult, target_bytes: int = 0) -> dict:
     record = {
         "run_id": spec.run_id,
         "tokenizer": spec.tokenizer,
@@ -96,6 +122,7 @@ def metrics_record(spec: RunSpec, result: RunResult) -> dict:
         "budget": spec.budget,
         "tokens_seen": result.tokens_seen,
         "bytes_seen": result.bytes_seen,
+        "target_bytes": target_bytes,
         "flops": result.flops,
         "val_bpb": result.final_val_bpb,
         "val_bpb_by_domain": result.val_bpb_by_domain,
@@ -112,6 +139,8 @@ def metrics_record(spec: RunSpec, result: RunResult) -> dict:
 
 
 def run(spec: RunSpec, paths: dict) -> RunResult:
+    if spec.budget not in BUDGETS:
+        raise ValueError(f"unknown budget {spec.budget!r}, expected one of {sorted(BUDGETS)}")
     model_configs = paths.get("models", {})
     if spec.model not in model_configs:
         raise ValueError(f"no model config for {spec.model!r} in paths['models']")
@@ -124,10 +153,20 @@ def run(spec: RunSpec, paths: dict) -> RunResult:
     cfg = ModelConfig(**model_configs[spec.model])
     cfg.budget = spec.budget
     cfg.seed = spec.seed
+    target_bytes = 0
 
     if spec.budget == "equal_flops":
         tokens = flops_target / (6 * non_embedding_params(cfg))
         cfg.max_steps = max(1, round(tokens / cfg.batch_tokens))
+    else:
+        if paths.get("target_bytes") is None:
+            raise ValueError("equal_bytes budget requires paths['target_bytes']")
+        target_bytes = int(paths["target_bytes"])
+        cfg.max_steps = derive_steps_for_bytes(
+            target_bytes,
+            bytes_per_token(Path(paths["tokenizers_dir"]) / spec.tokenizer, Path(paths["train_jsonl"])),
+            cfg.batch_tokens,
+        )
 
     run_dir = Path(paths.get("runs_dir", RUNS_DIR)) / spec.run_id
     result = train(
@@ -138,7 +177,8 @@ def run(spec: RunSpec, paths: dict) -> RunResult:
         run_dir,
     )
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "metrics.json").write_text(json.dumps(metrics_record(spec, result), indent=2), encoding="utf-8")
+    record = metrics_record(spec, result, target_bytes)
+    (run_dir / "metrics.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
     return result
 
 

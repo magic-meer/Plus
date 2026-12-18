@@ -157,7 +157,7 @@ Deduplication runs globally rather than per source, so Urdu Wikipedia text that 
 \clearpage
 \section{Tokenizer Benchmark}
 \subsection{Arms}
-All arms are built by one factory (\texttt{src/urdutok/tokenizer/train.py}) from one specification type. The Urdu BPE arms differ only in vocabulary size. The multilingual BPE arm differs from the Urdu BPE arm at 32k only in its training mixture and its pre tokenization regex, so the fertility contrast is not a vocabulary size confound. The byte level control has no learned merges.
+All arms are built by one factory (\texttt{src/urdutok/tokenizer/train.py}) from one specification type. The exploratory Urdu BPE arms at 16k and 48k differ only in vocabulary size. The two H1 arms at 32k, Urdu BPE and multilingual BPE, share the same pre tokenization regex and differ only in their training mixture, so the fertility contrast is not a vocabulary size or pre tokenization confound. The byte level control has no learned merges.
 
 \begin{table}[H]
 \centering

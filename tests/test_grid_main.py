@@ -72,13 +72,14 @@ def test_metrics_record_is_canonical():
         git_sha="0" * 40,
         config_hash="cd",
     )
-    record = metrics_record(spec, result)
+    record = metrics_record(spec, result, target_bytes=1234)
     assert set(record) == set(SCHEMA_KEYS)
     assert record["run_id"] == spec.run_id
     assert record["tokenizer"] == "ur-bpe-32k"
     assert record["model"] == "proxy-30m"
     assert record["seed"] == 1
     assert record["budget"] == "equal_flops"
+    assert record["target_bytes"] == 1234
     assert record["val_bpb"] == 1.5
     assert record["status"] == "ok"
     validate_metrics(record)
@@ -114,7 +115,7 @@ def test_only_filters_specs(tmp_path, monkeypatch):
     assert calls == ["tok-b__proxy__equal_bytes__s0"]
 
 
-def test_failure_writes_status_and_traceback(tmp_path, monkeypatch):
+def test_failure_writes_failure_record_not_metrics(tmp_path, monkeypatch):
     config, runs_dir = _write_config(tmp_path)
 
     def boom(spec, paths):
@@ -123,9 +124,22 @@ def test_failure_writes_status_and_traceback(tmp_path, monkeypatch):
     monkeypatch.setattr(run_grid, "run", boom)
     with pytest.raises(SystemExit):
         run_grid.main(["--config", str(config)])
-    record = json.loads((runs_dir / "tok-a__proxy__equal_bytes__s0" / "metrics.json").read_text())
+    run_dir = runs_dir / "tok-a__proxy__equal_bytes__s0"
+    record = json.loads((run_dir / "failure.json").read_text())
     assert record["status"] == "failed"
     assert "RuntimeError: boom" in record["traceback"]
+    assert not (run_dir / "metrics.json").exists()
+
+
+def test_non_dict_metrics_json_is_not_done(tmp_path, monkeypatch):
+    config, runs_dir = _write_config(tmp_path)
+    path = runs_dir / "tok-a__proxy__equal_bytes__s0" / "metrics.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(["not", "a", "dict"]), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(run_grid, "run", lambda spec, paths: calls.append(spec.run_id) or _Result())
+    run_grid.main(["--config", str(config)])
+    assert calls == ["tok-a__proxy__equal_bytes__s0", "tok-b__proxy__equal_bytes__s0"]
 
 
 @pytest.mark.slow

@@ -3,7 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import random
+import shutil
 import subprocess
 import time
 from collections.abc import Iterator
@@ -16,7 +18,7 @@ import torch.nn.functional as F
 from tokenizers import Tokenizer
 from torch import nn
 
-from urdutok.model.bpb import bits_per_byte
+from urdutok.model.bpb import bits_per_byte, bpb_by_source
 from urdutok.paths import ROOT
 
 _LOGIT_CHUNK = 128
@@ -192,12 +194,17 @@ def _load_tokenizer(path: Path) -> tuple[Tokenizer, Path]:
     return Tokenizer.from_file(str(file)), file
 
 
-def _load_text(path: Path) -> str:
+def _load_docs(path: Path) -> list[tuple[str, str]]:
     docs = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
-            docs.append(json.loads(line)["text"])
-    return "\n".join(docs)
+            row = json.loads(line)
+            docs.append((row.get("source", "unknown"), row["text"]))
+    return docs
+
+
+def _load_text(path: Path) -> str:
+    return "\n".join(text for _, text in _load_docs(path))
 
 
 def _batch_stream(
@@ -302,7 +309,9 @@ def _write_checkpoint(
         "optim": opt.state_dict(),
     }
     payload.update(extra or {})
-    torch.save(payload, path)
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(payload, tmp)
+    os.replace(tmp, path)
     (run_dir / "train_diagnostics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     return path
 
@@ -311,7 +320,11 @@ def _load_checkpoint(run_dir: Path) -> dict | None:
     path = run_dir / "ckpt.pt"
     if not path.exists():
         return None
-    return torch.load(path, map_location="cpu", weights_only=True)
+    try:
+        return torch.load(path, map_location="cpu", weights_only=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f"checkpoint {path} could not be loaded ({exc}), starting over")
+        return None
 
 
 def train(
@@ -331,8 +344,18 @@ def train(
     gpu = torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"
 
     tok, tok_file = _load_tokenizer(tokenizer_path)
+    tokenizer_sha = _sha256(tok_file)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    tokenizer_copy = run_dir / "tokenizer.json"
+    if tokenizer_copy.exists() and _sha256(tokenizer_copy) != tokenizer_sha:
+        raise ValueError(f"{tokenizer_copy} does not match the tokenizer used for this run")
+    if tok_file.resolve() != tokenizer_copy.resolve():
+        shutil.copyfile(tok_file, tokenizer_copy)
+    if _sha256(tokenizer_copy) != tokenizer_sha:
+        raise ValueError(f"copied tokenizer {tokenizer_copy} does not match its SHA 256")
+    valid_docs = _load_docs(valid_jsonl)
     train_text = _load_text(train_jsonl)
-    valid_text = _load_text(valid_jsonl)
+    valid_text = "\n".join(text for _, text in valid_docs)
     train_ids = torch.tensor(tok.encode(train_text).ids, dtype=torch.long)
     valid_ids = torch.tensor(tok.encode(valid_text).ids, dtype=torch.long)
     train_bytes = len(train_text.encode("utf-8"))
@@ -390,12 +413,13 @@ def train(
     tokens_seen = 0
     bytes_seen = 0
     flops = 0.0
+    val_bpb_by_domain: dict[str, float] = {}
 
     def snapshot(status: str = "ok") -> dict:
         return {
             "run_id": run_dir.name,
             "tokenizer": str(tokenizer_path),
-            "tokenizer_sha": _sha256(tok_file),
+            "tokenizer_sha": tokenizer_sha,
             "model_params_nonemb": nonemb,
             "model_params_total": total_params,
             "seed": cfg.seed,
@@ -406,7 +430,7 @@ def train(
             "val_bpb": val_bpb,
             "initial_val_bpb": initial_val_bpb,
             "best_val_bpb": best_val_bpb,
-            "val_bpb_by_domain": {},
+            "val_bpb_by_domain": val_bpb_by_domain,
             "train_loss_first": losses[0],
             "train_loss_last": losses[-1],
             "wall_time_s": time.perf_counter() - start,
@@ -465,6 +489,13 @@ def train(
     final_loss, final_tokens = _eval_loss(model, valid_ids, cfg, cos, sin, device, dtype)
     val_bpb = bits_per_byte(final_loss, final_tokens, valid_bytes)
     best_val_bpb = min(best_val_bpb, val_bpb)
+    val_bpb_by_domain = bpb_by_source(
+        valid_docs,
+        lambda text: tok.encode(text).ids,
+        lambda ids: _eval_loss(
+            model, torch.tensor(ids, dtype=torch.long), cfg, cos, sin, device, dtype
+        ),
+    )
     history.append(
         {"step": cfg.max_steps, "val_bpb": val_bpb, "train_loss": losses[-1], "lr": _lr_at(cfg.max_steps - 1, cfg)}
     )
@@ -478,10 +509,10 @@ def train(
         flops=flops,
         checkpoint=checkpoint,
         wall_time_s=time.perf_counter() - start,
-        tokenizer_sha=_sha256(tok_file),
+        tokenizer_sha=tokenizer_sha,
         model_params_nonemb=nonemb,
         model_params_total=total_params,
-        val_bpb_by_domain={},
+        val_bpb_by_domain=val_bpb_by_domain,
         train_loss_first=losses[0],
         train_loss_last=losses[-1],
         gpu=gpu,

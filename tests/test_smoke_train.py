@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -47,6 +48,28 @@ def test_smoke_train_loss_decreases(tmp_path):
     assert r.final_val_bpb < r.initial_val_bpb
     assert r.checkpoint.exists()
     assert (tmp_path / "run" / "train_diagnostics.json").exists()
+    assert (tmp_path / "run" / "tokenizer.json").read_bytes() == tok.read_bytes()
+    assert r.tokenizer_sha == hashlib.sha256(tok.read_bytes()).hexdigest()
+    assert set(r.val_bpb_by_domain) == {"fixture"}
+    assert r.val_bpb_by_domain["fixture"] == pytest.approx(r.final_val_bpb)
+    assert not (tmp_path / "run" / "ckpt.pt.tmp").exists()
+
+
+@pytest.mark.slow
+def test_corrupt_checkpoint_starts_over(tmp_path, capsys):
+    base = FIXTURE.read_text(encoding="utf-8")
+    reps = max(1, 200_000 // len(base.encode("utf-8")) + 1)
+    tok = _tiny_tokenizer(base * reps, tmp_path / "tok" / "tokenizer.json")
+    corpus_jsonl = _corpus_jsonl(base, tmp_path / "corpus.jsonl", docs=reps)
+    cfg = ModelConfig(depth=2, width=32, heads=2, kv_heads=1, context=16,
+                      lr=1e-3, warmup=1, max_steps=5, batch_tokens=64, seed=0)
+    run_dir = tmp_path / "run"
+    train(cfg, tok, corpus_jsonl, corpus_jsonl, run_dir)
+    (run_dir / "ckpt.pt").write_bytes(b"not a checkpoint")
+    result = train(cfg, tok, corpus_jsonl, corpus_jsonl, run_dir)
+    assert result.checkpoint.exists()
+    assert (run_dir / "ckpt.pt").read_bytes() != b"not a checkpoint"
+    assert "starting over" in capsys.readouterr().out
 
 
 def test_non_embedding_params_formula():

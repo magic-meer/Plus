@@ -21,16 +21,10 @@ def _load_checkpoint(checkpoint: Path) -> tuple[TinyLlama, ModelConfig, Tokenize
 
 
 def _load_tokenizer(checkpoint: Path) -> Tokenizer:
-    run_dir = checkpoint.parent
-    candidates = [run_dir / "tokenizer.json"]
-    metrics = run_dir / "metrics.json"
-    if metrics.exists():
-        recorded = Path(json.loads(metrics.read_text(encoding="utf-8"))["tokenizer"])
-        candidates.insert(0, recorded / "tokenizer.json" if recorded.is_dir() else recorded)
-    for candidate in candidates:
-        if candidate.exists():
-            return Tokenizer.from_file(str(candidate))
-    raise FileNotFoundError(f"no tokenizer found beside {checkpoint}")
+    path = checkpoint.parent / "tokenizer.json"
+    if not path.exists():
+        raise FileNotFoundError(f"no tokenizer.json beside {checkpoint}")
+    return Tokenizer.from_file(str(path))
 
 
 def _encode(texts: list[str], tokenizer: Tokenizer, context: int) -> tuple[torch.Tensor, torch.Tensor]:

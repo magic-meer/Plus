@@ -7,12 +7,14 @@ tokenizers:
   - byte-control
 models:
   proxy-30m: configs/model_proxy.yaml
+  main-70m: configs/model_main.yaml
 budgets:
   - equal_bytes
   - equal_flops
 seeds:
   - 0
   - 1
+target_bytes: 50000000
 flops_target: 3.0e15
 paths:
   tokenizers_dir: data/tokenizers

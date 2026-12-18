@@ -14,7 +14,7 @@ specs:
     algorithm: bpe
     vocab_size: 32768
     corpus: urdu
-    pretokenizer: urdu
+    pretokenizer: gpt4
     policy:
       fold_presentation_forms: true
       unify_yeh_kaf: true

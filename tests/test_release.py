@@ -101,7 +101,7 @@ def _write_run(runs_dir, run_id, tokenizer, seed, bpb, flops=1e15, domain_bpb=No
         "seed": seed,
         "flops": flops,
         "val_bpb": bpb,
-        "val_bpb_by_domain": domain_bpb or {"wikipedia": bpb, "flores": bpb + 0.1},
+        "val_bpb_by_domain": domain_bpb if domain_bpb is not None else {"wikipedia": bpb, "flores": bpb + 0.1},
         "status": "ok",
     }
     (run_dir / "metrics.json").write_text(json.dumps(record), encoding="utf-8")
@@ -128,3 +128,10 @@ def test_make_figures_fake_runs(tmp_path):
     paths = _load_make_figures().main(runs, tmp_path / "figures")
     assert len(paths) == 3
     assert all(path.is_file() and path.stat().st_size > 0 for path in paths)
+
+
+def test_make_figures_skips_empty_domain_bpb(tmp_path):
+    runs = tmp_path / "runs"
+    _write_run(runs, "ur-bpe-32k__proxy__equal_bytes__s0", "ur-bpe-32k", 0, 1.20, domain_bpb={})
+    paths = _load_make_figures().main(runs, tmp_path / "figures")
+    assert paths[2].is_file() and paths[2].stat().st_size > 0
