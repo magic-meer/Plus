@@ -1,0 +1,253 @@
+\documentclass[12pt,a4paper]{article}
+
+% ==================== PACKAGES ====================
+\usepackage[a4paper, margin=0.6in]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[T1]{fontenc}
+\usepackage{indentfirst}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{array}
+
+% ==================== FONT ====================
+\usepackage{lmodern}
+
+% ==================== HYPERLINK SETUP ====================
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black
+}
+
+% ==================== SUBHEADING INDENTS ====================
+\titlespacing*{\subsection}{15pt}{3.25ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+\titlespacing*{\subsubsection}{30pt}{3.25ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+
+% ==================== HEADER AND FOOTER ====================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+\setlength{\headheight}{14.5pt}
+\setlength{\emergencystretch}{2em}
+
+% Dynamic fields
+\newcommand{\docTitle}{UrduTok: Urdu Tokenizer Benchmark and Controlled Ablation}
+\newcommand{\regNo}{CIIT/FA23-BCS-059/ATK}
+\newcommand{\courseName}{AIC365 -- Natural Language Processing}
+\newcommand{\instructorName}{Ms. Tahreem Khalil}
+\newcommand{\subDate}{\today}
+
+\fancyhead[L]{UrduTok}
+\fancyhead[R]{\courseName}
+
+% ==================== TABLE STYLE ====================
+\newcolumntype{P}[1]{>{\centering\arraybackslash}p{#1}}
+
+% ==================== CODE STYLE ====================
+\definecolor{codebg}{rgb}{0.95,0.95,0.95}
+\definecolor{keyword}{rgb}{0.0,0.0,0.6}
+\definecolor{string}{rgb}{0.58,0.0,0.82}
+\definecolor{comment}{rgb}{0.0,0.5,0.0}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{keyword}\bfseries,
+    stringstyle=\color{string},
+    commentstyle=\color{comment}\itshape,
+    frame=single,
+    breaklines=true,
+    tabsize=2,
+    showstringspaces=false,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1
+}
+
+% ==================== DOCUMENT ====================
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+
+    \begin{center}
+        \vspace*{5cm}
+
+        {\Huge \textbf{\docTitle}} \\[0.4cm]
+        {\large \subDate} \\[0.1cm]
+        {\Large \courseName}
+
+        \vspace{2cm}
+
+        \textbf{Submitted By:} \\
+        Meher Ali \\
+        \regNo
+
+        \vspace{1cm}
+
+        \textbf{Submitted To:} \\
+        \instructorName
+
+        \vfill
+
+        \begin{minipage}{0.2\textwidth}
+            \centering
+            \includegraphics[width=0.75\linewidth]{logo.jpg}
+        \end{minipage}
+        \hspace{0.02\textwidth}
+        \begin{minipage}{0.6\textwidth}
+            \textbf{COMSATS University Islamabad, Attock Campus} \\
+            Department of Computer Science \\
+            Session: Fall 2023 -- Spring 2027
+        \end{minipage}
+
+    \end{center}
+
+\end{titlepage}
+
+% ==================== TABLE OF CONTENTS ====================
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+
+% Start normal numbering
+\pagenumbering{arabic}
+\pagestyle{fancy}
+
+% ==================== 1. INTRODUCTION ====================
+\clearpage
+\section{Introduction}
+Urdu is written right to left in the Arabic script, and its subword vocabulary is poorly served by tokenizers trained mostly on English. A tokenizer that spends many tokens per Urdu word raises training cost, shortens the effective context and can weaken downstream accuracy. The question is not whether Urdu is expensive to tokenize under multilingual vocabularies, which is established, but whether an Urdu native tokenizer changes what a small decoder language model learns at the same cost.
+
+UrduTok has two deliverables. The first is a reproducible benchmark: a deterministic data pipeline, a tokenizer factory, an intrinsic metric harness and an audit of frontier tokenizers on Urdu. The second is a controlled ablation that compares Urdu and multilingual tokenizers at equal training bytes and at equal floating point operations.
+
+The research question is fixed before the runs. Hypotheses H1, H2 and H3 and the decision rules appear in Section~\ref{sec:ablation} and are not revised after seeing results.
+
+This report is intentionally a scaffold. The repository and the evaluation harness are complete, but the production training grid has not run at the time of writing. Every figure is generated from \texttt{runs/} by \texttt{scripts/make\_figures.py}, so the placeholders in Section~\ref{sec:results} will be replaced by measured values without editing this document. No number in this report is typed by hand.
+
+% ==================== 2. RELATED WORK ====================
+\clearpage
+\section{Related Work}
+Surveys of Urdu language technology consistently describe scarce annotated resources, script normalization problems and a reliance on multilingual models. Tokenizer research across languages shows that vocabulary allocation changes sequence length dramatically, that English centric tokenizers raise training cost for other scripts, and that downstream effects at moderate scale are real but contested.
+
+Existing Urdu tokenizer evaluations are mostly intrinsic: fertility, bytes per token and the FLORES premium. Published tokenizer ablations rarely hold vocabulary size, training bytes and compute fixed at the same time, and for Urdu no such controlled ablation exists at any scale. UrduTok targets that gap with a same vocabulary, same compute comparison and a primary endpoint that was registered before the runs.
+
+% ==================== 3. DATA AND NORMALIZATION ====================
+\clearpage
+\section{Data and Normalization}
+\subsection{Corpora}
+Training text is Urdu Wikipedia, CC100 Urdu and, optionally, the UFAL Urdu Monolingual Corpus. Urdu Wikipedia is the corpus used in Lab 1 of this course. FLORES devtest files provide the intrinsic premium measurement, and an Urdu sentiment corpus plus UrBLiMP provide downstream evaluation. Raw text is never committed and never released; only derived artifacts are released, with upstream licences recorded.
+
+\subsection{Normalization}
+All arms share one policy, configured in \texttt{configs/data.yaml} and implemented in \path{src/urdutok/data/clean.py}: NFKC folding of presentation forms, unification of Arabic yeh and kaf, optional diacritic removal, and a zero width non joiner policy (keep, replace with a space, or drop; the default is a space). One policy for every arm means the ablation measures tokenization, not preprocessing.
+
+\subsection{Deduplication, Splits and Contamination}
+Deduplication runs globally rather than per source, so Urdu Wikipedia text that also appears in CC100 is removed once. MinHash LSH over nine character shingles finds near duplicates. Splits are drawn by document with a fixed seed, and an overlap check on 13 character sequences reports how many test documents share text with training. A contaminated test set inflates held out BPB, so the report of this check is part of the result.
+
+% ==================== 4. TOKENIZER BENCHMARK ====================
+\clearpage
+\section{Tokenizer Benchmark}
+\subsection{Arms}
+All arms are built by one factory (\texttt{src/urdutok/tokenizer/train.py}) from one specification type. The Urdu BPE arms differ only in vocabulary size. The multilingual BPE arm differs from the Urdu BPE arm at 32k only in its training mixture and its pre tokenization regex, so the fertility contrast is not a vocabulary size confound. The byte level control has no learned merges.
+
+\begin{table}[H]
+\centering
+\caption{Tokenizer arms. Every arm uses the same normalization policy.}
+\begin{tabular}{P{3.4cm} P{2.4cm} P{2.4cm} P{2.4cm}}
+\toprule
+\textbf{Arm} & \textbf{Corpus} & \textbf{Algorithm} & \textbf{Vocabulary} \\
+\midrule
+Urdu BPE 16k      & Urdu                    & BPE     & 16,384 \\
+Urdu BPE 32k      & Urdu                    & BPE     & 32,768 \\
+Urdu BPE 48k      & Urdu                    & BPE     & 49,152 \\
+Multilingual 32k  & English, Hindi, Urdu    & BPE     & 32,768 \\
+Urdu Unigram 32k  & Urdu                    & Unigram & 32,768 \\
+Byte control      & none                    & byte    & 256 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Intrinsic Metrics}
+The harness reports fertility (tokens per word), bytes per token, Renyi efficiency and the FLORES premium, the ratio of Urdu tokens to English tokens for the same content. A premium near one means Urdu costs about the same as English; values above one are the Urdu penalty. The frontier audit written to \texttt{docs/tokenizer\_audit.md} applies the same harness to open and proprietary models and keeps gated or broken models visible as skipped rows with a reason.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/fig_1_tokenizer_benchmark.png}
+\caption{Tokenizer benchmark: mean validation BPB per arm with a 95 percent bootstrap band, generated from \texttt{runs/}.}
+\label{fig:benchmark}
+\end{figure}
+
+% ==================== 5. ABLATION DESIGN ====================
+\clearpage
+\section{Ablation Design}
+\label{sec:ablation}
+\subsection{Budgets}
+Each arm is trained under two budgets. Equal bytes gives every arm the same number of training bytes, so a tokenizer that packs more bytes per token sees fewer tokens. Equal FLOPs gives every arm the same compute, which removes the attention cost advantage of shorter sequences. The two budgets are separate arms and are never mixed in one comparison.
+
+\subsection{Hypotheses}
+\begin{itemize}
+\item \textbf{H1 (cost).} The Urdu trained tokenizer at 32k vocabulary cuts the FLORES premium relative to the multilingual tokenizer at the same vocabulary size by the pre registered margin.
+\item \textbf{H2 (quality at equal compute).} At equal FLOPs the Urdu tokenizer lowers held out BPB by the pre registered relative margin, with a bootstrap confidence interval excluding zero.
+\item \textbf{H3 (decomposition).} If equal bytes BPB improves but equal FLOPs BPB does not, the gain is efficiency only. This outcome is declared and reportable, not a failure.
+\end{itemize}
+The exact thresholds are fixed in the project design document and are deliberately not repeated here, where no result exists yet.
+
+\subsection{Models and Seeds}
+The grid uses the proxy model with 30M non embedding parameters. The primary comparison uses the main model with 70M non embedding parameters, and a 130M stretch model runs only if the compute gate allows. Every arm at a given scale shares depth, width, heads, context and non embedding parameter count, with tied embeddings. Two seeds is the minimum for the primary comparison, and the seed spread is reported beside every effect.
+
+\subsection{Compute Gate}
+The gate in \texttt{docs/decision\_gate.md} is measured, not estimated. A short benchmark run gives tokens per second on the target GPU, the full grid is projected in GPU hours, and the projection must fit 60 percent of the team budget before the grid runs. If it does not fit, runs are cut in a fixed order that never removes the headline comparison.
+
+% ==================== 6. RESULTS ====================
+\clearpage
+\section{Results}
+\label{sec:results}
+The production grid has not run, so this section reports no measurements. The figures below are clearly labelled placeholders produced by \texttt{scripts/make\_figures.py} on an empty \texttt{runs/} directory; they will be regenerated with measured values when the grid finishes. The paired bootstrap and McNemar tests that will quantify the primary comparison live in \texttt{src/urdutok/eval/stats.py}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/fig_2_bpb_vs_flops.png}
+\caption{BPB against training FLOPs per arm, with a 95 percent bootstrap band. Generated from \texttt{runs/}.}
+\label{fig:bpb}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/fig_3_downstream.png}
+\caption{Downstream validation BPB by domain and arm. Generated from \texttt{runs/}.}
+\label{fig:downstream}
+\end{figure}
+
+\subsection{Deliverable Naming}
+The course naming rule defines assignment, lab assignment, lab, lecture and document kinds, but no project kind. The final PDF is therefore released as \texttt{NLP\_Doc\_semester\_project\_Meher\_059.pdf} unless the instructor rules otherwise.
+
+% ==================== 7. LIMITATIONS ====================
+\clearpage
+\section{Limitations}
+\begin{itemize}
+\item \textbf{Scale.} The proxy and main models are small, and a tokenizer effect at 70M parameters may not transfer to 1B or beyond.
+\item \textbf{Seeds.} Two seeds is a floor, not a comfortable sample; a small effect can sit inside the seed spread.
+\item \textbf{Downstream noise.} Sentiment accuracy and human generation ratings are noisy at this scale, and UrBLiMP coverage is limited.
+\item \textbf{Morphology.} The arms are subword and byte level. Morphology aware segmentation is a stretch goal behind the same interface, not an arm in this study.
+\item \textbf{Language scope.} The study covers one language in one script; the conclusions do not generalize to other scripts without rerunning the comparison.
+\item \textbf{Data.} Global deduplication addresses the known Wikipedia and CC100 overlap, but any residual contamination would inflate held out BPB.
+\item \textbf{Hardware.} All runs target one T4 class GPU with a fixed context length, so the compute gate reflects that hardware only.
+\end{itemize}
+
+% ==================== 8. CONCLUSION ====================
+\clearpage
+\section{Conclusion}
+UrduTok delivers a reproducible benchmark and a controlled ablation for Urdu tokenization. If H2 holds, the result supports Urdu native tokenization at equal compute. If only the equal bytes budget improves, H3 classifies the gain as efficiency rather than quality. If neither improves, the null result is still reported together with the audit table and the harness.
+
+The release includes the pinned environment, the tokenizers, the run manifests, the generated figures and the commands in \texttt{docs/REPRODUCE.md}, so every number in the final report can be regenerated from \texttt{runs/}.
+
+\end{document}
