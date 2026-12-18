@@ -1,0 +1,6 @@
+{"good": "لڑکی اسکول جاتی ہے۔", "bad": "لڑکی اسکول جاتا ہے۔", "phenomenon": "agreement"}
+{"good": "بچے کھیل رہے ہیں۔", "bad": "بچے کھیل رہا ہے۔", "phenomenon": "agreement"}
+{"good": "علی نے سیب کھایا۔", "bad": "علی سیب نے کھایا۔", "phenomenon": "word_order"}
+{"good": "کتاب میز پر رکھی ہے۔", "bad": "کتاب میز رکھی ہے پر۔", "phenomenon": "postposition"}
+{"good": "کمرے میں کوئی نہیں ہے۔", "bad": "کمرے میں کوئی ہے نہیں۔", "phenomenon": "negation"}
+{"good": "آپ کہاں جا رہے ہیں؟", "bad": "آپ کہاں جا رہا ہے؟", "phenomenon": "honorific"}
