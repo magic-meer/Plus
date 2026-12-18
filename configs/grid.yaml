@@ -1,0 +1,17 @@
+tokenizers:
+  - ur-bpe-32k
+  - multi-bpe-32k
+models:
+  proxy-30m: configs/model_proxy.yaml
+budgets:
+  - equal_bytes
+  - equal_flops
+seeds:
+  - 0
+  - 1
+flops_target: 3.0e15
+paths:
+  tokenizers_dir: data/tokenizers
+  train_jsonl: data/processed/train.jsonl
+  valid_jsonl: data/processed/valid.jsonl
+  runs_dir: runs
