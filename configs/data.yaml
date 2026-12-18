@@ -10,3 +10,12 @@ flores:
   devtest: devtest
   urdu: urd_Arab
   english: eng_Latn
+
+normalize:
+  fold_presentation_forms: true
+  unify_yeh_kaf: true
+  strip_diacritics: true
+  zwnj: space
+
+filter:
+  min_urdu_ratio: 0.6
