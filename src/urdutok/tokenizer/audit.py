@@ -86,6 +86,25 @@ def _specs_from_config(path: Path) -> list[FrontierSpec]:
     return [FrontierSpec(**entry) for entry in config["models"]]
 
 
+def _flores_files_dir(flores_dir: Path) -> Path:
+    nested = flores_dir / "devtest"
+    return nested if nested.is_dir() else flores_dir
+
+
+def _resolve_samples(flores_dir: Path, samples: Path | None = None) -> Path:
+    if samples is not None:
+        if samples.is_file():
+            return samples
+        raise FileNotFoundError(f"Urdu sample file not found: {samples}")
+    candidates = [flores_dir / "urd_Arab.devtest", flores_dir / "devtest" / "urd_Arab.devtest"]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        "Urdu sample file not found; tried " + " and ".join(str(candidate) for candidate in candidates)
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Audit frontier tokenizers on Urdu.")
     parser.add_argument("--config", type=Path, required=True)
@@ -94,9 +113,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--samples", type=Path, default=None)
     args = parser.parse_args(argv)
 
-    samples_path = args.samples or args.flores / "urd_Arab.devtest"
+    try:
+        samples_path = _resolve_samples(args.flores, args.samples)
+    except FileNotFoundError as exc:
+        parser.error(str(exc))
     sample_texts = samples_path.read_text(encoding="utf-8").splitlines()
-    df = audit(_specs_from_config(args.config), sample_texts, args.flores)
+    df = audit(_specs_from_config(args.config), sample_texts, _flores_files_dir(args.flores))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(render_markdown(df), encoding="utf-8")
     print(render_markdown(df))

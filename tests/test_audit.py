@@ -1,7 +1,16 @@
 import pandas as pd
+import pytest
 from tokenizers import Tokenizer, models
 
-from urdutok.tokenizer.audit import COLUMNS, FrontierSpec, audit, render_markdown
+from urdutok.tokenizer.audit import (
+    COLUMNS,
+    FrontierSpec,
+    _flores_files_dir,
+    _resolve_samples,
+    audit,
+    main,
+    render_markdown,
+)
 
 
 def fake_loader(spec):
@@ -39,3 +48,36 @@ def test_render_markdown_sorts_premium_ascending_with_skips_last():
     ]
     markdown = render_markdown(pd.DataFrame(rows, columns=COLUMNS))
     assert markdown.index("low") < markdown.index("high") < markdown.index("skip")
+
+
+def test_resolve_samples_flat_layout(tmp_path):
+    path = tmp_path / "urd_Arab.devtest"
+    path.write_text("abcd\n", encoding="utf-8")
+    assert _resolve_samples(tmp_path) == path
+    assert _flores_files_dir(tmp_path) == tmp_path
+
+
+def test_resolve_samples_nested_layout(tmp_path):
+    nested = tmp_path / "devtest"
+    nested.mkdir()
+    path = nested / "urd_Arab.devtest"
+    path.write_text("abcd\n", encoding="utf-8")
+    assert _resolve_samples(tmp_path) == path
+    assert _flores_files_dir(tmp_path) == nested
+
+
+def test_resolve_samples_error_names_both_paths(tmp_path):
+    with pytest.raises(FileNotFoundError) as excinfo:
+        _resolve_samples(tmp_path)
+    message = str(excinfo.value)
+    assert str(tmp_path / "urd_Arab.devtest") in message
+    assert str(tmp_path / "devtest" / "urd_Arab.devtest") in message
+
+
+def test_cli_missing_samples_exits_without_traceback(tmp_path, capsys):
+    config = tmp_path / "frontier.yaml"
+    config.write_text("models: []\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--config", str(config), "--flores", str(tmp_path), "--out", str(tmp_path / "out.md")])
+    assert excinfo.value.code == 2
+    assert "urd_Arab.devtest" in capsys.readouterr().err
