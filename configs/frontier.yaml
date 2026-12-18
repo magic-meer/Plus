@@ -1,0 +1,19 @@
+models:
+  - model_id: Qwen/Qwen4-35B-A3B
+    revision: c93e56b88723044caa5fb44d752795e41f7a0cc8
+    display_name: Qwen4-35B-A3B
+  - model_id: deepseek-ai/DeepSeek-V3.2
+    revision: a7e62ac04ecb2c0a54d736dc46601c5606cf10a6
+    display_name: DeepSeek-V3.2
+  - model_id: openai/gpt-oss-20b
+    revision: 6cee5e81ee83917806bbde320786a8fb61efebee
+    display_name: gpt-oss-20b
+  - model_id: google/gemma-3-12b-it
+    revision: 96b6f1eccf38110c56df3a15bffe176da04bfd80
+    display_name: Gemma-3-12B-IT
+  - model_id: CohereLabs/aya-expanse-8b
+    revision: 5062468bf9bc0c6035fd64e06274333ec127d980
+    display_name: Aya-Expanse-8B
+  - model_id: meta-llama/Llama-3.3-70B-Instruct
+    revision: 6f6073b423013f6a7d4d9f39144961bfbfbc386b
+    display_name: Llama-3.3-70B-Instruct
