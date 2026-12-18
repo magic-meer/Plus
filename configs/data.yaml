@@ -1,0 +1,12 @@
+wikipedia:
+  dataset: wikimedia/wikipedia
+  config: 20231101.ur
+  split: train
+  max_articles: null
+  out_name: wikipedia-ur.jsonl
+
+flores:
+  dir: data/raw/flores200
+  devtest: devtest
+  urdu: urd_Arab
+  english: eng_Latn

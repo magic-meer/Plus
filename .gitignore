@@ -1,6 +1,6 @@
 .superpowers/
 .worktrees/
-data/
+/data/
 runs/
 third_party/
 *.pdf
