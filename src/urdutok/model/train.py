@@ -201,14 +201,18 @@ def _load_text(path: Path) -> str:
 
 
 def _batch_stream(
-    ids: torch.Tensor, cfg: ModelConfig, gen: torch.Generator
+    ids: torch.Tensor, cfg: ModelConfig, gen: torch.Generator, state: dict | None = None
 ) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
     seqs = max(1, cfg.batch_tokens // cfg.context)
     n_windows = (len(ids) - 1) // cfg.context
     if n_windows < 1:
         raise ValueError("corpus is shorter than one context window")
-    order = torch.randperm(n_windows, generator=gen).tolist()
-    pos = 0
+    if state and "order" in state:
+        order = state["order"]
+        pos = state["pos"]
+    else:
+        order = torch.randperm(n_windows, generator=gen).tolist()
+        pos = 0
     for _step in range(cfg.max_steps):
         idxs = []
         for _ in range(seqs):
@@ -217,6 +221,9 @@ def _batch_stream(
                 pos = 0
             idxs.append(order[pos])
             pos += 1
+        if state is not None:
+            state["order"] = order
+            state["pos"] = pos
         windows = torch.stack([ids[i * cfg.context : (i + 1) * cfg.context + 1] for i in idxs])
         yield windows[:, :-1], windows[:, 1:]
 
@@ -351,6 +358,7 @@ def train(
     losses: list[float] = []
     history: list[dict] = []
     start_step = 0
+    stream_state: dict = {}
     if state is None:
         initial_loss, initial_tokens = _eval_loss(model, valid_ids, cfg, cos, sin, device, dtype)
         initial_val_bpb = bits_per_byte(initial_loss, initial_tokens, valid_bytes)
@@ -372,6 +380,7 @@ def train(
         if state.get("cuda_rng") is not None and torch.cuda.is_available():
             torch.cuda.set_rng_state(state["cuda_rng"])
         start_step = state["step"]
+        stream_state = state.get("stream", {})
         losses = state["losses"]
         history = state["history"]
         initial_val_bpb = state["initial_val_bpb"]
@@ -411,6 +420,7 @@ def train(
     def checkpoint_state() -> dict:
         return {
             "gen": gen.get_state(),
+            "stream": stream_state,
             "torch_rng": torch.get_rng_state(),
             "cuda_rng": torch.cuda.get_rng_state() if device.type == "cuda" else None,
             "random_rng": random.getstate(),
@@ -425,7 +435,7 @@ def train(
 
     seqs_per_step = max(1, cfg.batch_tokens // cfg.context)
     remaining = max(0, cfg.max_steps - start_step)
-    for offset, (x, y) in zip(range(remaining), _batch_stream(train_ids, cfg, gen)):
+    for offset, (x, y) in zip(range(remaining), _batch_stream(train_ids, cfg, gen, stream_state)):
         step = start_step + offset
         lr = _lr_at(step, cfg)
         for group in opt.param_groups:

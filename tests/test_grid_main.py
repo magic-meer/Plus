@@ -130,7 +130,7 @@ def test_failure_writes_status_and_traceback(tmp_path, monkeypatch):
 
 @pytest.mark.slow
 def test_resume_matches_uninterrupted_run(tmp_path, monkeypatch):
-    pytest.importorskip("torch")
+    torch = pytest.importorskip("torch")
     from tokenizers import Tokenizer, models, pre_tokenizers, trainers
 
     from urdutok.model import train as train_module
@@ -174,11 +174,15 @@ def test_resume_matches_uninterrupted_run(tmp_path, monkeypatch):
         train_module.train(cfg, tok, corpus, corpus, tmp_path / "resumed")
     monkeypatch.setattr(train_module, "_write_checkpoint", real_write)
 
+    checkpoint = torch.load(tmp_path / "resumed" / "ckpt.pt", map_location="cpu", weights_only=True)
+    assert checkpoint["stream"]["pos"] == 20
+    assert checkpoint["stream"]["order"]
+
     batches = []
     real_stream = train_module._batch_stream
 
-    def counting_stream(ids, cfg, gen):
-        for batch in real_stream(ids, cfg, gen):
+    def counting_stream(ids, cfg, gen, state=None):
+        for batch in real_stream(ids, cfg, gen, state):
             batches.append(1)
             yield batch
 
