@@ -7,7 +7,7 @@ import random
 import subprocess
 import time
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -49,6 +49,15 @@ class RunResult:
     flops: float
     checkpoint: Path
     wall_time_s: float
+    tokenizer_sha: str = ""
+    model_params_nonemb: int = 0
+    model_params_total: int = 0
+    val_bpb_by_domain: dict[str, float] = field(default_factory=dict)
+    train_loss_first: float = 0.0
+    train_loss_last: float = 0.0
+    gpu: str = ""
+    git_sha: str = ""
+    config_hash: str = ""
 
 
 def _mlp_hidden(width: int) -> int:
@@ -279,10 +288,15 @@ def _write_checkpoint(
 ) -> Path:
     run_dir.mkdir(parents=True, exist_ok=True)
     path = run_dir / "ckpt.pt"
-    payload = {"step": step, "config": asdict(cfg), "model": model.state_dict(), "optim": opt.state_dict()}
+    payload = {
+        "step": step,
+        "config": json.dumps(asdict(cfg), sort_keys=True),
+        "model": model.state_dict(),
+        "optim": opt.state_dict(),
+    }
     payload.update(extra or {})
     torch.save(payload, path)
-    (run_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    (run_dir / "train_diagnostics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     return path
 
 
@@ -343,13 +357,20 @@ def train(
         best_val_bpb = initial_val_bpb
         val_bpb = initial_val_bpb
     else:
-        if state["config"].get("seed") != cfg.seed:
-            raise ValueError("checkpoint seed does not match config seed")
+        saved_config = json.loads(state["config"])
+        current_config = asdict(cfg)
+        if saved_config != current_config:
+            changed = sorted(k for k in current_config if saved_config.get(k) != current_config[k])
+            raise ValueError(f"checkpoint config does not match: {', '.join(changed)}")
         model.load_state_dict(state["model"])
         opt.load_state_dict(state["optim"])
         if state.get("scaler"):
             scaler.load_state_dict(state["scaler"])
         gen.set_state(state["gen"])
+        torch.set_rng_state(state["torch_rng"])
+        random.setstate(state["random_rng"])
+        if state.get("cuda_rng") is not None and torch.cuda.is_available():
+            torch.cuda.set_rng_state(state["cuda_rng"])
         start_step = state["step"]
         losses = state["losses"]
         history = state["history"]
@@ -390,6 +411,9 @@ def train(
     def checkpoint_state() -> dict:
         return {
             "gen": gen.get_state(),
+            "torch_rng": torch.get_rng_state(),
+            "cuda_rng": torch.cuda.get_rng_state() if device.type == "cuda" else None,
+            "random_rng": random.getstate(),
             "scaler": scaler.state_dict(),
             "losses": losses,
             "history": history,
@@ -444,4 +468,13 @@ def train(
         flops=flops,
         checkpoint=checkpoint,
         wall_time_s=time.perf_counter() - start,
+        tokenizer_sha=_sha256(tok_file),
+        model_params_nonemb=nonemb,
+        model_params_total=total_params,
+        val_bpb_by_domain={},
+        train_loss_first=losses[0],
+        train_loss_last=losses[-1],
+        gpu=gpu,
+        git_sha=_git_sha(),
+        config_hash=config_hash,
     )

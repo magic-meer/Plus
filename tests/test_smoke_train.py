@@ -46,7 +46,7 @@ def test_smoke_train_loss_decreases(tmp_path):
     r = train(cfg, tok, corpus_jsonl, corpus_jsonl, tmp_path / "run")
     assert r.final_val_bpb < r.initial_val_bpb
     assert r.checkpoint.exists()
-    assert (tmp_path / "run" / "metrics.json").exists()
+    assert (tmp_path / "run" / "train_diagnostics.json").exists()
 
 
 def test_non_embedding_params_formula():

@@ -84,6 +84,33 @@ def validate_metrics(d: dict) -> None:
             raise ValueError(f"{key} must be a finite number, got {value!r}")
 
 
+def metrics_record(spec: RunSpec, result: RunResult) -> dict:
+    record = {
+        "run_id": spec.run_id,
+        "tokenizer": spec.tokenizer,
+        "tokenizer_sha": result.tokenizer_sha,
+        "model": spec.model,
+        "model_params_nonemb": result.model_params_nonemb,
+        "model_params_total": result.model_params_total,
+        "seed": spec.seed,
+        "budget": spec.budget,
+        "tokens_seen": result.tokens_seen,
+        "bytes_seen": result.bytes_seen,
+        "flops": result.flops,
+        "val_bpb": result.final_val_bpb,
+        "val_bpb_by_domain": result.val_bpb_by_domain,
+        "train_loss_first": result.train_loss_first,
+        "train_loss_last": result.train_loss_last,
+        "wall_time_s": result.wall_time_s,
+        "gpu": result.gpu,
+        "git_sha": result.git_sha,
+        "config_hash": result.config_hash,
+        "status": "ok",
+    }
+    validate_metrics(record)
+    return record
+
+
 def run(spec: RunSpec, paths: dict) -> RunResult:
     model_configs = paths.get("models", {})
     if spec.model not in model_configs:
@@ -102,13 +129,17 @@ def run(spec: RunSpec, paths: dict) -> RunResult:
         tokens = flops_target / (6 * non_embedding_params(cfg))
         cfg.max_steps = max(1, round(tokens / cfg.batch_tokens))
 
-    return train(
+    run_dir = Path(paths.get("runs_dir", RUNS_DIR)) / spec.run_id
+    result = train(
         cfg,
         Path(paths["tokenizers_dir"]) / spec.tokenizer,
         Path(paths["train_jsonl"]),
         Path(paths["valid_jsonl"]),
-        Path(paths.get("runs_dir", RUNS_DIR)) / spec.run_id,
+        run_dir,
     )
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "metrics.json").write_text(json.dumps(metrics_record(spec, result), indent=2), encoding="utf-8")
+    return result
 
 
 def summarize(runs_dir: Path) -> pd.DataFrame:

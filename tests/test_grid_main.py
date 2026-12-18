@@ -50,6 +50,40 @@ def test_fixture_metrics_matches_schema():
     validate_metrics(d)
 
 
+def test_metrics_record_is_canonical():
+    from types import SimpleNamespace
+
+    from urdutok.experiment import RunSpec, metrics_record
+
+    spec = RunSpec("ur-bpe-32k", "proxy-30m", "equal_flops", 1)
+    result = SimpleNamespace(
+        tokenizer_sha="ab",
+        model_params_nonemb=10,
+        model_params_total=20,
+        tokens_seen=100,
+        bytes_seen=200,
+        flops=300.0,
+        final_val_bpb=1.5,
+        val_bpb_by_domain={"wikipedia": 1.4},
+        train_loss_first=9.0,
+        train_loss_last=2.0,
+        wall_time_s=1.0,
+        gpu="cpu",
+        git_sha="0" * 40,
+        config_hash="cd",
+    )
+    record = metrics_record(spec, result)
+    assert set(record) == set(SCHEMA_KEYS)
+    assert record["run_id"] == spec.run_id
+    assert record["tokenizer"] == "ur-bpe-32k"
+    assert record["model"] == "proxy-30m"
+    assert record["seed"] == 1
+    assert record["budget"] == "equal_flops"
+    assert record["val_bpb"] == 1.5
+    assert record["status"] == "ok"
+    validate_metrics(record)
+
+
 def test_dry_run_prints_specs(tmp_path, capsys):
     config, _ = _write_config(tmp_path)
     run_grid.main(["--config", str(config), "--dry-run"])
@@ -150,6 +184,11 @@ def test_resume_matches_uninterrupted_run(tmp_path, monkeypatch):
 
     monkeypatch.setattr(train_module, "_batch_stream", counting_stream)
     resumed = train_module.train(cfg, tok, corpus, corpus, tmp_path / "resumed")
+
+    from dataclasses import replace
+
+    with pytest.raises(ValueError, match="config"):
+        train_module.train(replace(cfg, lr=cfg.lr * 2), tok, corpus, corpus, tmp_path / "resumed")
 
     assert len(batches) == 40
     assert resumed.final_val_bpb == pytest.approx(uninterrupted.final_val_bpb, rel=1e-6, abs=1e-9)
