@@ -20,6 +20,14 @@ def _load_run_grid():
 run_grid = _load_run_grid()
 
 
+def test_load_paths_coerces_yaml_values():
+    paths = run_grid._load_paths(
+        {"paths": {}, "models": {}, "flops_target": "3.0e15", "target_bytes": "50000000"}
+    )
+    assert isinstance(paths["flops_target"], float)
+    assert isinstance(paths["target_bytes"], int)
+
+
 class _Result:
     final_val_bpb = 1.25
 

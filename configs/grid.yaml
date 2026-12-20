@@ -15,7 +15,7 @@ seeds:
   - 0
   - 1
 target_bytes: 50000000
-flops_target: 3.0e15
+flops_target: 3.0e+15
 paths:
   tokenizers_dir: data/tokenizers
   train_jsonl: data/processed/train.jsonl

@@ -17,8 +17,8 @@ def _load_paths(config: dict) -> dict:
         name: yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
         for name, path in config["models"].items()
     }
-    paths["flops_target"] = config.get("flops_target")
-    paths["target_bytes"] = config.get("target_bytes")
+    paths["flops_target"] = float(config["flops_target"]) if config.get("flops_target") is not None else None
+    paths["target_bytes"] = int(config["target_bytes"]) if config.get("target_bytes") is not None else None
     return paths
 
 

@@ -207,6 +207,13 @@ def _load_text(path: Path) -> str:
     return "\n".join(text for _, text in _load_docs(path))
 
 
+def _encode_text(tok: Tokenizer, text: str) -> list[int]:
+    ids: list[int] = []
+    for line in text.splitlines():
+        ids.extend(tok.encode(line).ids)
+    return ids
+
+
 def _batch_stream(
     ids: torch.Tensor, cfg: ModelConfig, gen: torch.Generator, state: dict | None = None
 ) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
@@ -356,8 +363,8 @@ def train(
     valid_docs = _load_docs(valid_jsonl)
     train_text = _load_text(train_jsonl)
     valid_text = "\n".join(text for _, text in valid_docs)
-    train_ids = torch.tensor(tok.encode(train_text).ids, dtype=torch.long)
-    valid_ids = torch.tensor(tok.encode(valid_text).ids, dtype=torch.long)
+    train_ids = torch.tensor(_encode_text(tok, train_text), dtype=torch.long)
+    valid_ids = torch.tensor(_encode_text(tok, valid_text), dtype=torch.long)
     train_bytes = len(train_text.encode("utf-8"))
     valid_bytes = len(valid_text.encode("utf-8"))
     if valid_bytes == 0 or len(valid_ids) < 2:
