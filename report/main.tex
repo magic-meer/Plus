@@ -20,7 +20,8 @@
 \usetikzlibrary{arrows.meta, positioning}
 
 \setmainfont{Latin Modern Roman}
-\newfontfamily\urdufont[Script=Arabic]{Noto Naskh Arabic}
+\newfontfamily\urdufont[Script=Arabic]{Noto Nastaliq Urdu}
+\newenvironment{urdublock}{\par\begin{spacing}{2.0}\urdufont}{\end{spacing}\par}
 \newcommand{\un}[1]{{\urdufont #1}}
 
 \hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black}
@@ -39,7 +40,7 @@
 \newcommand{\docTitle}{UrduTok: Urdu Tokenizer Benchmark and Controlled Ablation}
 \newcommand{\regNo}{CIIT/FA23-BCS-059/ATK}
 \newcommand{\courseName}{AIC365 -- Natural Language Processing}
-\newcommand{\instructorName}{Tahreem Khalil}
+\newcommand{\instructorName}{Ms. Tahreem Khalil}
 \newcommand{\subDate}{\today}
 
 \fancyhead[L]{UrduTok}
@@ -104,7 +105,7 @@
 % ==================== ABSTRACT ====================
 \section*{Abstract}
 \addcontentsline{toc}{section}{Abstract}
-Urdu is written in the Arabic script, and the tokenizers of most large language models were trained mostly on English, so an Urdu word often costs several tokens. We built UrduTok, a reproducible benchmark and a controlled ablation for Urdu tokenization. We trained six tokenizers with one factory (Urdu and multilingual BPE at 16k, 32k and 48k, Urdu Unigram, and a byte level control) and compared two of them, the Urdu and multilingual 32k BPE, as language models under two fixed budgets, equal training bytes and equal compute, three seeds each. The Urdu tokenizer needs about 6 percent fewer tokens for the same text than the multilingual one at the same vocabulary size. At equal compute the Urdu arm is 1.39 percent better in bits per byte with a 95 percent bootstrap interval excluding zero, and at equal bytes it is 3.11 percent better while spending fewer tokens. The honest conclusion is that a native Urdu tokenizer is both more efficient and, in our runs, modestly better in quality at the 30 million parameter scale, though three seeds is a weak sample for the quality claim. All tokenizer files, scripts and run records are in the repository.
+Urdu is written in the Arabic script, and the tokenizers of most large language models were trained mostly on English, so an Urdu word often costs several tokens. We built UrduTok, a reproducible benchmark and a controlled ablation for Urdu tokenization. We trained six tokenizers with one factory (Urdu and multilingual BPE at 16k, 32k and 48k, Urdu Unigram, and a byte level control) and compared two of them, the Urdu and multilingual 32k BPE, as language models under two fixed budgets, equal training bytes and equal compute, three seeds each. The Urdu tokenizer needs about 6 percent fewer tokens for the same text than the multilingual one at the same vocabulary size. At equal compute the Urdu arm is 1.39 percent better in bits per byte, but with three seeds the bootstrap interval includes zero, so that quality difference is not established. At equal bytes it is 3.11 percent better with an interval excluding zero, while spending fewer tokens. The honest conclusion is that a native Urdu tokenizer is more efficient, and that the quality question needs more seeds at the 30 million parameter scale. All tokenizer files, scripts and run records are in the repository.
 
 % ==================== 1. PAST RESEARCH ====================
 \section{Past Research and the Problems We Found}
@@ -120,7 +121,7 @@ Tokenizer research is small but active, and several results shaped this project.
 
 \textbf{Alternatives to subword tokenization exist.} Bostr\"om and Durrett~\cite{bostrom2020} found Unigram matching BPE at equal model size, Kudo~\cite{kudo2018} showed that sampling several segmentations of the same text improves translation, and byte level or character level models (ByT5~\cite{xue2022}, CANINE~\cite{clark2022}) remove the vocabulary problem at the cost of much longer sequences.
 
-\textbf{Urdu specific work.} UrduLM~\cite{urdulm2026} trained a 100M Urdu model with a custom 32k Urdu vocabulary and reported 20 to 30 percent fewer tokens than multilingual tokenizers. Markhor~\cite{markhor2026} retrained the Qwen3 tokenizer on Urdu and continued pretraining, reporting fertility from 5.43 down to 1.16. UrduMMLU~\cite{urdummmlu2026} built a 26 thousand question Urdu benchmark. DunbaaBERT~\cite{dunbaabert2026} trained Urdu encoders at 32k, 52k and 96k and found that 96k did not beat 32k downstream. Two 2026 studies found that tokenizer choice matters more for low resource languages~\cite{langspecific2026} and that no single intrinsic tokenizer number reliably predicts downstream quality~\cite{nopredictor2026}, and another one warns that bits per byte is not as neutral a comparison as often assumed~\cite{mytokens2026}. For Urdu machine translation,~\cite{urduMT2024} found that an Indic translation model beat NLLB on Urdu, and UQA~\cite{uqa2024} built the first large Urdu question answering corpus by translating SQuAD with answer spans preserved.
+\textbf{Urdu specific work.} UrduLM~\cite{urdulm2026} trained a 100M Urdu model with a custom 32k Urdu vocabulary and reported 20 to 30 percent fewer tokens than multilingual tokenizers. Markhor~\cite{markhor2026} retrained the Qwen3 tokenizer on Urdu and continued pretraining, reporting fertility from 5.43 down to 1.16. UrduMMLU~\cite{urdummmlu2026} built a 26 thousand question Urdu benchmark. DunbaaBERT~\cite{dunbaabert2026} trained Urdu encoders at 32k, 52k and 96k and found that 96k did not beat 32k downstream. Two 2026 studies found that tokenizer choice matters more for low resource languages~\cite{langspecific2026} and that no single intrinsic tokenizer number reliably predicts downstream quality~\cite{nopredictor2026}, and another one warns that bits per byte is not as neutral a comparison as often assumed~\cite{mytokens2026}. Jamil et al.~\cite{jamil2026} introduced Token Cost Inequality and showed that Urdu and Roman Urdu pay systematically different token costs depending on the tokenizer family. For Urdu machine translation,~\cite{urduMT2024} found that an Indic translation model beat NLLB on Urdu, and UQA~\cite{uqa2024} built the first large Urdu question answering corpus by translating SQuAD with answer spans preserved.
 
 \textbf{The problems we found.} (1) Urdu is among the most expensive languages under mainstream tokenizers. (2) Published tokenizer ablations rarely fix vocabulary size, training bytes and compute at the same time. (3) Available Urdu NLP tooling is old: the most popular Urdu library, UrduHack, officially supports only Python 3.6 and 3.7. (4) Most Urdu datasets in applied work are English datasets translated into Urdu. (5) No public tokenizer benchmark harness existed for Urdu that we could find.
 
@@ -198,13 +199,38 @@ Note that premium and fertility are not the same number: premium divides Urdu to
 
 % ==================== 6. OUR PROJECT ====================
 \section{Our Project}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 4mm,
+  box/.style={draw, rounded corners, minimum height=9mm, text width=2.5cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=2mm]}}
+]
+\node[box] (raw) {Wikipedia dump};
+\node[box, right=of raw] (ing) {ingest\\ (JSONL)};
+\node[box, right=of ing] (clean) {normalize\\ and filter};
+\node[box, right=of clean] (dedup) {deduplicate\\ and split};
+\node[box, below=of dedup] (tok) {train tokenizers\\ (6 arms)};
+\node[box, left=of tok] (train) {train models\\ (grid)};
+\node[box, left=of train] (eval) {evaluate\\ (BPB, bootstrap)};
+\draw[arrow] (raw) -- (ing);
+\draw[arrow] (ing) -- (clean);
+\draw[arrow] (clean) -- (dedup);
+\draw[arrow] (dedup) -- (tok);
+\draw[arrow] (tok) -- (train);
+\draw[arrow] (train) -- (eval);
+\end{tikzpicture}
+\caption{The UrduTok pipeline, from the raw Wikipedia dump to the statistical evaluation. Each stage is a script in the repository.}
+\label{fig:pipeline}
+\end{figure}
+
 \subsection{Data}
 Training text is the Urdu edition of Wikipedia, configuration \texttt{20231101.ur} from the Hugging Face dataset \texttt{wikimedia/wikipedia}, 200,154 articles, about 391 MB of text. For the multilingual arm we streamed English (\texttt{20231101.en}) and Hindi (\texttt{20231101.hi}) Wikipedia text of equal size. CC-100 and the UFAL corpus were \textbf{not} used. FLORES-200 devtest files (\texttt{urd\_Arab} and \texttt{eng\_Latn}) provide the premium measurement, from Meta's official release.
 
 Cleaning is the project's own: Unicode NFKC folding, unification of Arabic yeh and kaf to Urdu forms, diacritic removal, a zero width non joiner policy, and whitespace collapse. Near duplicate documents are removed with MinHash LSH over character shingles, and the corpus is split by document (98 percent train, 1 percent validation, 1 percent test). At 200k articles the split gave 177,531 training, 1,811 validation and 1,813 test documents; the GPU grid used 120k articles for speed.
 
 \subsection{How the tokenizers are built}
-One factory builds every arm from one specification. Each tokenizer is byte level: any text is first mapped to 256 byte symbols and then merged into subword pieces, so nothing is ever lost (emoji, the rupee sign, any script round trip exactly). Normalization is part of the tokenizer file itself, so a user gets exactly the preprocessing our experiments used. The arm set is Urdu BPE at 16k, 32k and 48k, multilingual BPE at 32k (equal bytes of English, Hindi and Urdu), Urdu Unigram at 32k, and a byte level control. The two H1 arms share vocabulary size and pre tokenization pattern and differ only in the training mixture.
+One factory builds every arm from one specification. Each tokenizer is byte level: any text is first mapped to 256 byte symbols and then merged into subword pieces, so the encoding is lossless after normalization (emoji, the rupee sign and any script survive). The normalizer runs inside the tokenizer: it removes diacritics, turns the zero width non joiner into a space and collapses repeated spaces, so lossless means lossless after that normalization, not byte identical to the raw input. Normalization is part of the tokenizer file itself, so a user gets exactly the preprocessing our experiments used. The arm set is Urdu BPE at 16k, 32k and 48k, multilingual BPE at 32k (equal bytes of English, Hindi and Urdu), Urdu Unigram at 32k, and a byte level control. The two H1 arms share vocabulary size and pre tokenization pattern and differ only in the training mixture.
 
 \subsection{Experiment design}
 Each of the two H1 arms is trained as a 30M non embedding parameter decoder under two budgets: equal training bytes (50 MB) and equal compute (3.0e15 FLOPs), three seeds each. The same depth, width, heads and context are used in every arm.
@@ -214,6 +240,31 @@ Each of the two H1 arms is trained as a 30M non embedding parameter decoder unde
 % ==================== 7. EVALUATION ====================
 \section{Evaluation and Testing}
 \label{sec:results}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 5mm,
+  box/.style={draw, rounded corners, minimum height=9mm, text width=2.6cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=2mm]}}
+]
+\node[box] (text) {raw text};
+\node[box, right=of text] (norm) {normalizer\\ (in tokenizer)};
+\node[box, right=of norm] (pre) {pre tokenizer};
+\node[box, right=of pre] (byte) {byte mapping\\ (256 symbols)};
+\node[box, below=of byte] (bpe) {BPE merges};
+\node[box, left=of bpe] (ids) {token ids};
+\node[box, left=of ids] (dec) {decoder\\ (lossless)};
+\draw[arrow] (text) -- (norm);
+\draw[arrow] (norm) -- (pre);
+\draw[arrow] (pre) -- (byte);
+\draw[arrow] (byte) -- (bpe);
+\draw[arrow] (bpe) -- (ids);
+\draw[arrow] (ids) -- (dec);
+\end{tikzpicture}
+\caption{How one of our tokenizers turns text into ids and back. The normalizer is inside the tokenizer file, and the byte mapping is what makes the tokenizer lossless.}
+\label{fig:tokenflow}
+\end{figure}
+
 \subsection{The software}
 The project is a tested Python package, \texttt{urdutok}, with 66 fast tests passing on this laptop without a GPU (tokenization, data cleaning, splits, metrics, the trainer's math, statistics, release manifests) and GPU tests that run on Kaggle. Every reported number is written by a script into a file; nothing is typed by hand.
 
@@ -252,7 +303,8 @@ Three Urdu sentences tokenized by our 32k Urdu tokenizer and by the GPT o200k to
 \begin{table}[H]
 \centering
 \caption{Token counts for three sentences from the demo script.}
-\begin{tabular}{P{7.2cm} P{2cm} P{2.4cm}}
+\renewcommand{\arraystretch}{2.8}
+\begin{tabular}{L{8.4cm} P{1.6cm} P{2.2cm}}
 \toprule
 \textbf{Sentence} & \textbf{Ours} & \textbf{GPT o200k} \\
 \midrule
@@ -293,8 +345,8 @@ Equal FLOPs & mean & 0.7949 & 0.8061 \\
 \subsection{Verdicts}
 The paired differences below are Urdu minus multilingual, with a 95 percent bootstrap interval over the three seeds (the bootstrap is at the seed level because per document losses were not recorded; three seeds is a weak sample).
 \begin{itemize}
-\item \textbf{H1 (cost): supported.} At equal bytes the Urdu tokenizer needs 6.0 percent fewer tokens for the same text (7.03M against 7.48M), so it processes about 6 percent more text per unit of compute.
-\item \textbf{H2 (quality at equal compute): supported on the pre registered rule, with a caveat.} The equal FLOPs paired difference is $-0.01121$ ($-1.39$ percent), interval $(-0.02683, -0.00139)$: above the 1 percent threshold and excluding zero. The upper end is close to zero, so one more seed could change the verdict.
+\item \textbf{H1 (cost): not applicable as written.} H1 was a 20 percent cut in FLORES premium, and premium is not a valid measure for a monolingual tokenizer because its English baseline is out of distribution (Section~\ref{sec:market}). As a clearly labelled deviation we report a replacement metric instead: at equal bytes the Urdu tokenizer needs 6.0 percent fewer tokens for the same text (7.03M against 7.48M), so it processes about 6 percent more text per unit of compute. This is a token cost result and not a verdict against the 20 percent bar.
+\item \textbf{H2 (quality at equal compute): not established.} The equal FLOPs paired difference is $-0.01121$ ($-1.39$ percent), but with 10{,}000 resamples its 95 percent interval is $(-0.02683, +0.00263)$, which includes zero. The point estimate is in our favour, but three seeds cannot separate it from chance.
 \item \textbf{H3 (decomposition): not triggered.} H3 described the case where only equal bytes improves. Here both budgets favour the Urdu arm on average (equal bytes by 3.11 percent, interval $(-0.03522, -0.02513)$), so the gain is not efficiency only.
 \end{itemize}
 
@@ -304,51 +356,53 @@ The first grid, run before the embedding initialization fix, showed the Urdu arm
 % ==================== 8. STANDING ====================
 \section{Honest Standing}
 \textbf{What works.} The data pipeline, the lossless tokenizer factory, the metrics harness, the training wrapper with exact resume, the experiment runner and the statistics are implemented and tested. The Urdu tokenizer is measurably more token efficient than a multilingual one at the same vocabulary size, which is the core claim.
-\textbf{What failed.} The first grid (before the initialization fix) failed: the Urdu arm was unstable and lost. After the fix the quality hypothesis is met on the pre registered rule, but its interval nearly touches zero, so it is not yet a solid claim. The multilingual arm is noisier across seeds than the Urdu arm (spread 0.0238 against 0.0057 at equal FLOPs).
+\textbf{What failed.} The first grid (before the initialization fix) failed: the Urdu arm was unstable and lost. After the fix the Urdu arm is ahead on average in both budgets, but the quality hypothesis (H2) is not established: with three seeds its interval includes zero. The multilingual arm is noisier across seeds than the Urdu arm (spread 0.0238 against 0.0057 at equal FLOPs).
 \textbf{What was not done.} The 70M main model, the remaining arms as models, downstream sentiment and grammar tests, human generation ratings, and the gated frontier audit rows. Each is listed with its reason in \texttt{ROADMAP.md}.
 \textbf{Limits.} One scale (30M non embedding parameters), one GPU class, three seeds, one language and one script. The bootstrap is at the seed level because per document losses were not recorded. We cannot claim these results transfer to 1B parameter models.
 \textbf{Future work.} More seeds and per document losses, the 70M comparison, downstream tasks, and the frontier audit for gated models.
 
 % ==================== 9. CONTRIBUTIONS ====================
 \section{Contributions}
-\begin{table}[H]
-\centering
-\caption{Who contributed what.}
-\begin{tabular}{L{4.5cm} L{9cm}}
-\toprule
-\textbf{Member} & \textbf{Contribution} \\
-\midrule
-Meher Ali & Project lead, research design, all engineering and runs (to confirm) \\
-Elisha & (to be confirmed by the group) \\
-Haris & (to be confirmed by the group) \\
-Hassaan & (to be confirmed by the group) \\
-\bottomrule
-\end{tabular}
-\end{table}
+% The contribution table is filled in by the group before submission.
+% \begin{table}[H]
+% \centering
+% \caption{Who contributed what.}
+% \begin{tabular}{L{4.5cm} L{9cm}}
+% \toprule
+% \textbf{Member} & \textbf{Contribution} \\
+% \midrule
+% Meher Ali & \\
+% Elisha & \\
+% Haris & \\
+% Hassaan & \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
 
 % ==================== REFERENCES ====================
 \clearpage
 \begin{thebibliography}{99}
-\bibitem{petrov2023} A. Petrov, E. La Malfa, P. Torr, A. Bibi. Language Model Tokenizers Introduce Unfairness Between Languages. NeurIPS 2023. \url{https://arxiv.org/abs/2305.15425}
-\bibitem{ali2024} M. Ali et al. Tokenizer Choice For LLM Training: Negligible or Crucial? 2024. \url{https://arxiv.org/abs/2310.08754}
-\bibitem{schmidt2024} C. Schmidt et al. Tokenization Is More Than Compression. 2024. \url{https://arxiv.org/abs/2402.18376}
-\bibitem{rust2021} P. Rust et al. How Good is Your Tokenizer? On the Monolingual Performance of Multilingual Language Models. ACL 2021. \url{https://arxiv.org/abs/2012.15613}
-\bibitem{zouhar2023} V. Zouhar et al. Tokenization Impacts Multilingual Language Modeling. ACL 2023. \url{https://aclanthology.org/2023.acl-long.284}
-\bibitem{tao2024} Y. Tao et al. Scaling Laws with Vocabulary: Larger Models Deserve Larger Vocabularies. 2024. \url{https://arxiv.org/abs/2407.13623}
-\bibitem{bostrom2020} K. Bostr\"om, G. Durrett. Byte Pair Encoding is Suboptimal for Language Model Pretraining. 2020. \url{https://arxiv.org/abs/2004.03720}
-\bibitem{kudo2018} T. Kudo. Subword Regularization. 2018. \url{https://arxiv.org/abs/1804.10959}
-\bibitem{xue2022} L. Xue et al. ByT5: Towards a Token-Free Future with Pre-trained Byte-to-Byte Models. 2022. \url{https://arxiv.org/abs/2105.13626}
-\bibitem{clark2022} J. Clark et al. CANINE: Pre-training an Efficient Tokenization-Free Encoder. TACL 2022. \url{https://arxiv.org/abs/2103.06874}
-\bibitem{urdulm2026} UrduLM: A Resource-Efficient Monolingual Urdu Language Model. 2026. \url{https://arxiv.org/abs/2601.17664}
-\bibitem{markhor2026} Markhor: Urdu tokenizer replacement and continual pretraining. Findings of IJCNLP-AACL 2026. \url{https://aclanthology.org/2026.findings-aacl.114/}
-\bibitem{urdummmlu2026} UrduMMLU: A Massive Multitask Benchmark for Urdu Language Understanding. 2026. \url{https://arxiv.org/abs/2606.07167}
-\bibitem{dunbaabert2026} DunbaaBERT: Urdu encoder pretraining and vocabulary study. 2026. \url{https://arxiv.org/abs/2605.26935}
-\bibitem{langspecific2026} Language-Specific Effects of Tokenizer Choice in Multilingual Language Models. 2026. \url{https://arxiv.org/abs/2610.12144}
-\bibitem{nopredictor2026} No Single Tokenizer Feature Reliably Predicts Downstream LM Performance. 2026. \url{https://arxiv.org/abs/2610.21679}
-\bibitem{mytokens2026} Tokenizer Myths and Where To Find Them. 2026. \url{https://arxiv.org/abs/2611.04215}
-\bibitem{urduMT2024} Challenges in Urdu Machine Translation. LoResMT 2024. \url{https://aclanthology.org/2024.loresmt-1.4/}
-\bibitem{uqa2024} UQA: Corpus for Urdu Question Answering. LREC-COLING 2024. \url{https://aclanthology.org/2024.lrec-main.1497/}
-\bibitem{tokentax2026} \texttt{token-tax}: FLORES-200 token counts per tokenizer. 2026. \url{https://huggingface.co/datasets/sara-moricz/token-tax}
+\bibitem{petrov2023} Aleksandar Petrov, Emanuele La Malfa, Philip H.S. Torr, Adel Bibi. Language Model Tokenizers Introduce Unfairness Between Languages. NeurIPS 2023. \url{https://arxiv.org/abs/2305.15425}
+\bibitem{ali2024} Mehdi Ali, Michael Fromm, Klaudia Thellmann, Richard Rutmann, Max L\"ubbering, Johannes Leveling, Katrin Klug, Jan Ebert, Niclas Doll, Jasper Schulze Buschhoff, Charvi Jain, Alexander Arno Weber, Lena Jurkschat, Hammam Abdelwahab, Chelsea John, Pedro Ortiz Suarez, Malte Ostendorff, Samuel Weinbach, Rafet Sifa, Stefan Kesselheim, Nicolas Flores-Herr. Tokenizer Choice For LLM Training: Negligible or Crucial? arXiv 2024. \url{https://arxiv.org/abs/2310.08754}
+\bibitem{schmidt2024} Craig W. Schmidt, Varshini Reddy, Haoran Zhang, Alec Alameddine, Omri Uzan, Yuval Pinter, Chris Tanner. Tokenization Is More Than Compression. EMNLP 2024. \url{https://arxiv.org/abs/2402.18376}
+\bibitem{rust2021} Phillip Rust, Jonas Pfeiffer, Ivan Vuli\'c, Sebastian Ruder, Iryna Gurevych. How Good is Your Tokenizer? On the Monolingual Performance of Multilingual Language Models. ACL 2021. \url{https://arxiv.org/abs/2012.15613}
+\bibitem{zouhar2023} Vil\'em Zouhar, Clara Meister, Juan Gastaldi, Li Du, Mrinmaya Sachan, Ryan Cotterell. Tokenization and the Noiseless Channel. ACL 2023, pages 5184--5207. \url{https://aclanthology.org/2023.acl-long.284}
+\bibitem{tao2024} Chaofan Tao, Qian Liu, Longxu Dou, Niklas Muennighoff, Zhongwei Wan, Ping Luo, Min Lin, Ngai Wong. Scaling Laws with Vocabulary: Larger Models Deserve Larger Vocabularies. NeurIPS 2024. \url{https://arxiv.org/abs/2407.13623}
+\bibitem{bostrom2020} Kaj Bostrom, Greg Durrett. Byte Pair Encoding is Suboptimal for Language Model Pretraining. Findings of EMNLP 2020. \url{https://arxiv.org/abs/2004.03720}
+\bibitem{kudo2018} Taku Kudo. Subword Regularization: Improving Neural Network Translation Models with Multiple Subword Candidates. ACL 2018. \url{https://arxiv.org/abs/1804.10959}
+\bibitem{xue2022} Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts, Colin Raffel. ByT5: Towards a token-free future with pre-trained byte-to-byte models. TACL 2022. \url{https://arxiv.org/abs/2105.13626}
+\bibitem{clark2022} Jonathan H. Clark, Dan Garrette, Iulia Turc, John Wieting. CANINE: Pre-training an Efficient Tokenization-Free Encoder for Language Representation. TACL 2022, 10:73--91. \url{https://arxiv.org/abs/2103.06874}
+\bibitem{urdulm2026} Syed Muhammad Ali, Hammad Sajid, Zainab Haider, Ali Muhammad Asad, Haya Fatima, Abdul Samad. UrduLM: A Resource-Efficient Monolingual Urdu Language Model. arXiv 2026. \url{https://arxiv.org/abs/2601.17664}
+\bibitem{markhor2026} Muhammad Zain Ali, Yuxia Wang, Muhammad Arslan Manzoor, Tony C Smith, Bernhard Pfahringer. Markhor: A framework for Adapting LLMs to Urdu via Alignment-Free Tokenizer Replacement. Findings of IJCNLP-AACL 2026, pages 2260--2272. \url{https://aclanthology.org/2026.findings-aacl.114/}
+\bibitem{urdummmlu2026} Ahmer Tabassum, Sarfraz Ahmad, Hasan Iqbal, Owais Aijaz, Momina Ahsan, Preslav Nakov. UrduMMLU: A Massive Multitask Benchmark for Urdu Language Understanding. EMNLP 2026, pages 10341--10370. \url{https://arxiv.org/abs/2606.07167}
+\bibitem{dunbaabert2026} Iffat Maab, Waleed Jamil, Raphael Schmitt. DunbaaBERT: From Sacrifice to Semantics. Findings of IJCNLP-AACL 2026, pages 2074--2093. \url{https://arxiv.org/abs/2605.26935}
+\bibitem{langspecific2026} Clara Meister, G\"ul Sena Alt{\i}nta\c{s}, Antoine Bosselut. Language-Specific Effects of Tokenizer Choice in Multilingual Language Models. arXiv 2026. \url{https://arxiv.org/abs/2610.12144}
+\bibitem{nopredictor2026} Antonio Lopardo, Luis Frentzen Salim, Shikhar Srivastava, Kevin Jiang, Mridul Sharma, Catherine Arnett. No Single Tokenizer Feature Reliably Predicts Downstream Language Model Performance. Findings of EMNLP 2026. \url{https://arxiv.org/abs/2610.21679}
+\bibitem{mytokens2026} Rylan Schaeffer, Sanmi Koyejo. Tokenizer Myths and Where To Find Them. arXiv 2026. \url{https://arxiv.org/abs/2611.04215}
+\bibitem{urduMT2024} Abdul Basit, Abdul Hameed Azeemi, Agha Ali Raza. Challenges in Urdu Machine Translation. LoResMT 2024, pages 44--49. \url{https://aclanthology.org/2024.loresmt-1.4/}
+\bibitem{uqa2024} Samee Arif, Sualeha Farid, Awais Athar, Agha Ali Raza. UQA: Corpus for Urdu Question Answering. LREC-COLING 2024, pages 17237--17244. \url{https://aclanthology.org/2024.lrec-main.1497/}
+\bibitem{jamil2026} Waleed Jamil, Saima Rafi, Yanchao Yu. Token Cost Inequality: Measuring Tokenization Disparities Across Scripts in Roman Urdu and Urdu. GEM 2026, pages 563--573. \url{https://aclanthology.org/2026.gem-main.54/}
+\bibitem{tokentax2026} Sara Moricz. Token tax: LLM token premiums for 200 languages relative to English (FLORES-200), Version 1.0 [Data set]. Zenodo, 2026. \url{https://doi.org/10.5281/zenodo.24238603}
 \end{thebibliography}
 
 \end{document}

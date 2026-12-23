@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Summarize ablation records into a markdown table with bootstrap intervals.")
     parser.add_argument("--runs", type=pathlib.Path, default=pathlib.Path("docs/results/v8"))
     parser.add_argument("--out", type=pathlib.Path, default=pathlib.Path("docs/ablation_results.md"))
+    parser.add_argument("--resamples", type=int, default=10_000)
     args = parser.parse_args(argv)
 
     cells = load(args.runs)
@@ -45,7 +46,7 @@ def main(argv: list[str] | None = None) -> None:
         m = [multi[s] for s in seeds]
         lines.append(f"| mean | {sum(u) / len(u):.4f} | {sum(m) / len(m):.4f} |")
         lines.append(f"| spread | {max(u) - min(u):.4f} | {max(m) - min(m):.4f} |")
-        lo, hi = paired_bootstrap(u, m, seed=0)
+        lo, hi = paired_bootstrap(u, m, n_resamples=args.resamples, seed=0)
         diff = sum(u) / len(u) - sum(m) / len(m)
         rel = diff / (sum(m) / len(m)) * 100
         lines += [

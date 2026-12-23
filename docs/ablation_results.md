@@ -14,7 +14,7 @@ numbers are in the git history and are superseded.
 | mean | 0.9093 | 0.9385 |
 | spread | 0.0013 | 0.0109 |
 
-Paired difference (Urdu minus multilingual): -0.02922 (-3.11 percent), 95 percent bootstrap interval (-0.03522, -0.02513) over 3 seeds.
+Paired difference (Urdu minus multilingual): -0.02922 (-3.11 percent), 95 percent bootstrap interval (-0.03522, -0.02295) over 3 seeds.
 
 ## equal_flops
 
@@ -26,5 +26,5 @@ Paired difference (Urdu minus multilingual): -0.02922 (-3.11 percent), 95 percen
 | mean | 0.7949 | 0.8061 |
 | spread | 0.0057 | 0.0238 |
 
-Paired difference (Urdu minus multilingual): -0.01121 (-1.39 percent), 95 percent bootstrap interval (-0.02683, -0.00139) over 3 seeds.
+Paired difference (Urdu minus multilingual): -0.01121 (-1.39 percent), 95 percent bootstrap interval (-0.02683, +0.00263) over 3 seeds.
 
