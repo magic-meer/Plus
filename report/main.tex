@@ -21,8 +21,9 @@
 
 \setmainfont{Latin Modern Roman}
 \newfontfamily\urdufont[Script=Arabic]{Noto Nastaliq Urdu}
-\newenvironment{urdublock}{\par\begin{spacing}{2.0}\urdufont}{\end{spacing}\par}
-\newcommand{\un}[1]{{\urdufont #1}}
+\newfontfamily\urdufontnaskh[Script=Arabic]{Noto Naskh Arabic}
+\newcommand{\un}[1]{{\urdufontnaskh #1}}
+\newcommand{\unt}[1]{{\urdufont\footnotesize\setlength{\baselineskip}{20pt}#1}}
 
 \hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black}
 
@@ -303,14 +304,14 @@ Three Urdu sentences tokenized by our 32k Urdu tokenizer and by the GPT o200k to
 \begin{table}[H]
 \centering
 \caption{Token counts for three sentences from the demo script.}
-\renewcommand{\arraystretch}{2.8}
-\begin{tabular}{L{8.4cm} P{1.6cm} P{2.2cm}}
+\renewcommand{\arraystretch}{2.2}
+\begin{tabular}{L{9.2cm} P{1.6cm} P{2.2cm}}
 \toprule
-\textbf{Sentence} & \textbf{Ours} & \textbf{GPT o200k} \\
+\textbf{Sentence (Nastaliq)} & \textbf{Ours} & \textbf{GPT o200k} \\
 \midrule
-\un{اردو زبان بہت خوبصورت ہے} & 5 & 7 \\
-\un{میں کامسٹس یونیورسٹی میں پڑھتا ہوں} & 7 & 11 \\
-\un{پاکستان کی آبادی بہت زیادہ ہے} & 6 & 7 \\
+\unt{اردو زبان بہت خوبصورت ہے} & 5 & 7 \\
+\unt{میں کامسٹس یونیورسٹی میں پڑھتا ہوں} & 7 & 11 \\
+\unt{پاکستان کی آبادی بہت زیادہ ہے} & 6 & 7 \\
 \bottomrule
 \end{tabular}
 \end{table}

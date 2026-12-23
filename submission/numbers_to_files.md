@@ -7,7 +7,7 @@
 | Our measured premiums | gpt-oss 1.6527, DeepSeek V3.2 2.3648 | `docs/tokenizer_audit.md` |
 | UrduLM and Markhor fertility | 1.11 and 1.16 | `docs/tokenizer_audit.md` (cited from arXiv 2601.17664 and ACL 2026.findings-aacl.114) |
 | Validation BPB per seed, means, spreads | table in Section 7 | `docs/ablation_results.md` (made by `scripts/analyze_results.py` from `docs/results/v8/*.metrics.json`) |
-| Paired differences and intervals | -3.11 percent (-0.03522, -0.02513); -1.39 percent (-0.02683, -0.00139) | `docs/ablation_results.md` |
+| Paired differences and intervals (10,000 resamples) | -3.11 percent (-0.03522, -0.02295); -1.39 percent (-0.02683, +0.00263) | `docs/ablation_results.md` |
 | Tokens per run and the 6.0 percent ratio | 7,028,736 vs 7,479,296 | `docs/results/v8/*.equal_bytes__s0.metrics.json` |
 | Loss curves | figure | `report/figures/fig_training_curves.png` from `docs/results/v8/*.train_diagnostics.json` |
 | Fertility and bytes charts | figures | `report/figures/fig_fertility.png`, `fig_bytes_per_token.png` |
