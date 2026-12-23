@@ -12,6 +12,7 @@ dependencies = [
     "tqdm==4.70.2",
     "matplotlib==3.10.8",
     "pyarrow>=26.0.1",
+    "tiktoken>=0.14.0",
 ]
 
 [project.optional-dependencies]
