@@ -1,7 +1,8 @@
 \documentclass[12pt,a4paper]{article}
 
-% Compile with LuaLaTeX: latexmk -lualatex main.tex
-% (LuaLaTeX is needed to load the Urdu font; pdflatex cannot shape Arabic script.)
+% Compile with XeLaTeX: latexmk -xelatex main.tex
+% (XeLaTeX is needed to shape Arabic script; pdflatex cannot. LuaLaTeX mis-renders
+% Urdu joining with the fonts shipped in report/fonts, verified by rendering.)
 \usepackage[a4paper, margin=0.6in]{geometry}
 \usepackage{graphicx}
 \usepackage{float}
