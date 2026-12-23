@@ -7,17 +7,10 @@ from urdutok.data.types import Doc
 
 _YEH_KAF = str.maketrans({"\u0643": "\u06a9", "\u064a": "\u06cc", "\u0649": "\u06cc"})
 
+DIACRITIC_RANGES = ((0x0610, 0x061A), (0x064B, 0x065F), (0x0670, 0x0670), (0x06D6, 0x06ED))
+
 _DIACRITICS = str.maketrans(
-    {
-        chr(cp): None
-        for start, end in (
-            (0x0610, 0x061A),
-            (0x064B, 0x065F),
-            (0x0670, 0x0670),
-            (0x06D6, 0x06ED),
-        )
-        for cp in range(start, end + 1)
-    }
+    {chr(cp): None for start, end in DIACRITIC_RANGES for cp in range(start, end + 1)}
 )
 
 

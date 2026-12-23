@@ -149,6 +149,7 @@ class TinyLlama(nn.Module):
     def __init__(self, cfg: ModelConfig, vocab_size: int):
         super().__init__()
         self.tok_emb = nn.Embedding(vocab_size, cfg.width)
+        nn.init.normal_(self.tok_emb.weight, std=0.02)
         self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.depth))
         self.norm = RMSNorm(cfg.width)
         self.lm_head = nn.Linear(cfg.width, vocab_size, bias=False)

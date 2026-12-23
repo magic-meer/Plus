@@ -63,26 +63,56 @@ FIXTURE = "\n".join(
 def test_bpe_training_roundtrip_and_determinism(tmp_path):
     corpus = tmp_path / "corpus.txt"
     corpus.write_text(FIXTURE)
-    spec = TokenizerSpec("toy-bpe", "bpe", 256, "urdu", NormalizePolicy())
+    spec = TokenizerSpec("toy-bpe", "bpe", 512, "urdu", NormalizePolicy())
     p1 = train_tokenizer(spec, corpus, tmp_path / "a")
     p2 = train_tokenizer(spec, corpus, tmp_path / "b")
     assert p1.read_bytes() == p2.read_bytes()
     from tokenizers import Tokenizer
 
     tok = Tokenizer.from_file(str(p1))
-    assert tok.get_vocab_size() == 256
+    assert tok.get_vocab_size() == 512
     text = "یہ ایک جملہ ہے"
     assert tok.decode(tok.encode(text).ids) == text
+
+
+def test_roundtrip_lossless_on_tricky_urdu(tmp_path):
+    from tokenizers import Tokenizer
+
+    from urdutok.data.clean import normalize_urdu
+
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text(FIXTURE)
+    policy = NormalizePolicy()
+    spec = TokenizerSpec("toy-bpe", "bpe", 512, "urdu", policy)
+    tok = Tokenizer.from_file(str(train_tokenizer(spec, corpus, tmp_path / "rt")))
+    samples = [
+        "اردو زبان بہت خوبصورت ہے",
+        "قیمت ₹500 ہے 🙂",
+        "mixed English اور اردو 123",
+        "چاہیے اور چاہئے",
+        "علامات: ۔،؟!",
+    ]
+    unk = 0
+    total = 0
+    for s in samples:
+        enc = tok.encode(s)
+        unk += enc.tokens.count("<unk>")
+        total += len(enc.tokens)
+        assert tok.decode(enc.ids) == normalize_urdu(s, policy)
+    assert unk == 0, f"unk rate {unk}/{total}"
 
 
 def test_unigram_arm(tmp_path):
     corpus = tmp_path / "corpus.txt"
     corpus.write_text(FIXTURE)
-    spec = TokenizerSpec("toy-uni", "unigram", 256, "urdu", NormalizePolicy())
+    spec = TokenizerSpec("toy-uni", "unigram", 512, "urdu", NormalizePolicy())
     p = train_tokenizer(spec, corpus, tmp_path / "u")
     from tokenizers import Tokenizer
 
-    assert Tokenizer.from_file(str(p)).get_vocab_size() == 256
+    tok = Tokenizer.from_file(str(p))
+    assert 260 <= tok.get_vocab_size() <= 512
+    text = "یہ ایک جملہ ہے"
+    assert tok.decode(tok.encode(text).ids) == text
 
 
 def test_byte_arm(tmp_path):

@@ -76,3 +76,18 @@ def test_non_embedding_params_formula():
     cfg = ModelConfig(depth=2, width=64, heads=4, kv_heads=2)
     per_layer = 2 * 64**2 + 2 * 64 * 32 + 3 * 64 * 170 + 2 * 64
     assert non_embedding_params(cfg) == 2 * per_layer + 64
+
+
+def test_initial_loss_near_ln_vocab():
+    import math
+
+    from urdutok.model.train import TinyLlama, _lm_loss, _rope_cache
+
+    cfg = ModelConfig(depth=2, width=64, heads=4, kv_heads=2, context=16)
+    vocab = 256
+    model = TinyLlama(cfg, vocab)
+    cos, sin = _rope_cache(cfg.context, cfg.width // cfg.heads, torch.device("cpu"))
+    x = torch.randint(0, vocab, (2, 8))
+    y = torch.randint(0, vocab, (2, 8))
+    loss, _ = _lm_loss(model, x, y, cos, sin)
+    assert abs(loss.item() - math.log(vocab)) < 1.0

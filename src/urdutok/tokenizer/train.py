@@ -4,11 +4,21 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from tokenizers import Regex, Tokenizer, decoders, models, pre_tokenizers, trainers
+from tokenizers import (
+    Regex,
+    Tokenizer,
+    decoders,
+    models,
+    normalizers,
+    pre_tokenizers,
+    trainers,
+)
 
-from urdutok.data.clean import NormalizePolicy, normalize_urdu
+from urdutok.data.clean import DIACRITIC_RANGES, NormalizePolicy, normalize_urdu
 
 SPECIAL_TOKENS = ["<pad>", "<s>", "</s>", "<unk>"]
+
+_DIACRITICS_REGEX = "[" + "".join(chr(cp) for start, end in DIACRITIC_RANGES for cp in range(start, end + 1)) + "]"
 
 URDU_PRETOKENIZER = r"[\u0600-\u06ff\u200c]+|[A-Za-z]+|\d+|\s+|[^\s\w]+"
 
@@ -33,6 +43,24 @@ def _pretokenizer(kind: Literal["gpt4", "urdu"]) -> pre_tokenizers.PreTokenizer:
     return pre_tokenizers.Split(Regex(pattern), behavior="isolated")
 
 
+def _normalizer(policy: NormalizePolicy) -> normalizers.Normalizer:
+    steps: list[normalizers.Normalizer] = []
+    if policy.fold_presentation_forms:
+        steps.append(normalizers.NFKC())
+    if policy.unify_yeh_kaf:
+        steps.extend(
+            [normalizers.Replace("\u0643", "\u06a9"), normalizers.Replace("\u064a", "\u06cc"), normalizers.Replace("\u0649", "\u06cc")]
+        )
+    if policy.strip_diacritics:
+        steps.append(normalizers.Replace(Regex(_DIACRITICS_REGEX), ""))
+    if policy.zwnj == "space":
+        steps.append(normalizers.Replace("\u200c", " "))
+    elif policy.zwnj == "drop":
+        steps.append(normalizers.Replace("\u200c", ""))
+    steps.append(normalizers.Replace(Regex(r"\s+"), " "))
+    return normalizers.Sequence(steps)
+
+
 def _byte_tokenizer() -> Tokenizer:
     alphabet = pre_tokenizers.ByteLevel.alphabet()
     tok = Tokenizer(
@@ -44,17 +72,20 @@ def _byte_tokenizer() -> Tokenizer:
 
 
 def _trainer(spec: TokenizerSpec) -> trainers.Trainer:
+    alphabet = pre_tokenizers.ByteLevel.alphabet()
     if spec.algorithm == "unigram":
         return trainers.UnigramTrainer(
             vocab_size=spec.vocab_size,
             special_tokens=SPECIAL_TOKENS,
             unk_token="<unk>",
+            initial_alphabet=alphabet,
             show_progress=False,
         )
     return trainers.BpeTrainer(
         vocab_size=spec.vocab_size,
         special_tokens=SPECIAL_TOKENS,
         min_frequency=1,
+        initial_alphabet=alphabet,
         show_progress=False,
     )
 
@@ -65,13 +96,16 @@ def train_tokenizer(spec: TokenizerSpec, corpus_path: Path, out_dir: Path) -> Pa
     else:
         text = normalize_urdu(corpus_path.read_text(encoding="utf-8"), spec.policy)
         model = (
-            models.BPE(unk_token="<unk>")
+            models.BPE(unk_token=None)
             if spec.algorithm == "bpe"
             else models.Unigram()
         )
         tok = Tokenizer(model)
-        tok.pre_tokenizer = _pretokenizer(spec.pretokenizer)
-        tok.decoder = decoders.Fuse()
+        tok.normalizer = _normalizer(spec.policy)
+        tok.pre_tokenizer = pre_tokenizers.Sequence(
+            [_pretokenizer(spec.pretokenizer), pre_tokenizers.ByteLevel(add_prefix_space=False)]
+        )
+        tok.decoder = decoders.ByteLevel()
         tok.train_from_iterator(text.splitlines(), trainer=_trainer(spec))
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "tokenizer.json"
