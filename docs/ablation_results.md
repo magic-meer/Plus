@@ -8,23 +8,33 @@ numbers are in the git history and are superseded.
 
 | seed | Urdu 32k | Multilingual 32k |
 |---|---|---|
-| 0 | 0.9089 | 0.9384 |
-| 1 | 0.9088 | 0.9440 |
-| 2 | 0.9101 | 0.9331 |
-| mean | 0.9093 | 0.9385 |
-| spread | 0.0013 | 0.0109 |
+| 0 | 0.9087 | 0.9384 |
+| 1 | 0.9093 | 0.9434 |
+| 2 | 0.9096 | 0.9331 |
+| 3 | 0.9121 | 0.9347 |
+| 4 | 0.9140 | 0.9367 |
+| 5 | 0.9089 | 0.9335 |
+| 6 | 0.9109 | 0.9328 |
+| 7 | 0.9120 | 0.9378 |
+| mean | 0.9107 | 0.9363 |
+| spread | 0.0053 | 0.0106 |
 
-Paired difference (Urdu minus multilingual): -0.02922 (-3.11 percent), 95 percent bootstrap interval (-0.03522, -0.02295) over 3 seeds.
+Paired difference (Urdu minus multilingual): -0.02562 (-2.74 percent), 95 percent bootstrap interval (-0.02863, -0.02323) over 8 seeds.
 
 ## equal_flops
 
 | seed | Urdu 32k | Multilingual 32k |
 |---|---|---|
-| 0 | 0.7953 | 0.8047 |
-| 1 | 0.7919 | 0.8187 |
-| 2 | 0.7975 | 0.7949 |
-| mean | 0.7949 | 0.8061 |
-| spread | 0.0057 | 0.0238 |
+| 0 | 0.7949 | 0.8047 |
+| 1 | 0.7900 | 0.8171 |
+| 2 | 0.7961 | 0.7955 |
+| 3 | 0.7986 | 0.7956 |
+| 4 | 0.8037 | 0.8065 |
+| 5 | 0.7892 | 0.8059 |
+| 6 | 0.7973 | 0.7970 |
+| 7 | 0.7961 | 0.8020 |
+| mean | 0.7957 | 0.8030 |
+| spread | 0.0145 | 0.0216 |
 
-Paired difference (Urdu minus multilingual): -0.01121 (-1.39 percent), 95 percent bootstrap interval (-0.02683, +0.00263) over 3 seeds.
+Paired difference (Urdu minus multilingual): -0.00730 (-0.91 percent), 95 percent bootstrap interval (-0.01457, -0.00122) over 8 seeds.
 

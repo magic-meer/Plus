@@ -107,7 +107,7 @@
 % ==================== ABSTRACT ====================
 \section*{Abstract}
 \addcontentsline{toc}{section}{Abstract}
-Urdu is written in the Arabic script, and the tokenizers of most large language models were trained mostly on English, so an Urdu word often costs several tokens. We built UrduTok, a reproducible benchmark and a controlled ablation for Urdu tokenization. We trained six tokenizers with one factory (Urdu and multilingual BPE at 16k, 32k and 48k, Urdu Unigram, and a byte level control) and compared two of them, the Urdu and multilingual 32k BPE, as language models under two fixed budgets, equal training bytes and equal compute, three seeds each. The Urdu tokenizer needs about 6 percent fewer tokens for the same text than the multilingual one at the same vocabulary size. At equal compute the Urdu arm is 1.39 percent better in bits per byte, but with three seeds the bootstrap interval includes zero, so that quality difference is not established. At equal bytes it is 3.11 percent better with an interval excluding zero, while spending fewer tokens. The honest conclusion is that a native Urdu tokenizer is more efficient, and that the quality question needs more seeds at the 30 million parameter scale. All tokenizer files, scripts and run records are in the repository.
+Urdu is written in the Arabic script, and the tokenizers of most large language models were trained mostly on English, so an Urdu word often costs several tokens. We built UrduTok, a reproducible benchmark and a controlled ablation for Urdu tokenization. We trained six tokenizers with one factory (Urdu BPE at 16k, 32k and 48k, multilingual BPE at 32k, Urdu Unigram at 32k, and a byte level control) and compared two of them, the Urdu and multilingual 32k BPE, as language models under two fixed budgets, equal training bytes and equal compute, eight seeds each. The Urdu tokenizer needs about 6 percent fewer tokens for the same text than the multilingual one at the same vocabulary size. At equal compute the Urdu arm is 0.91 percent better in bits per byte, with an interval excluding zero, but below the pre registered 1 percent threshold, so H2 is not supported. At equal bytes it is 2.74 percent better with an interval excluding zero, while spending fewer tokens. The honest conclusion is that a native Urdu tokenizer is more token efficient and gives a small quality gain at this scale, below the pre registered threshold at equal compute. All tokenizer files, scripts and run records are in the repository.
 
 % ==================== 1. PAST RESEARCH ====================
 \section{Past Research and the Problems We Found}
@@ -235,7 +235,7 @@ Cleaning is the project's own: Unicode NFKC folding, unification of Arabic yeh a
 One factory builds every arm from one specification. Each tokenizer is byte level: any text is first mapped to 256 byte symbols and then merged into subword pieces, so the encoding is lossless after normalization (emoji, the rupee sign and any script survive). The normalizer runs inside the tokenizer: it removes diacritics, turns the zero width non joiner into a space and collapses repeated spaces, so lossless means lossless after that normalization, not byte identical to the raw input. Normalization is part of the tokenizer file itself, so a user gets exactly the preprocessing our experiments used. The arm set is Urdu BPE at 16k, 32k and 48k, multilingual BPE at 32k (equal bytes of English, Hindi and Urdu), Urdu Unigram at 32k, and a byte level control. The two H1 arms share vocabulary size and pre tokenization pattern and differ only in the training mixture.
 
 \subsection{Experiment design}
-Each of the two H1 arms is trained as a 30M non embedding parameter decoder under two budgets: equal training bytes (50 MB) and equal compute (3.0e15 FLOPs), three seeds each. The same depth, width, heads and context are used in every arm.
+Each of the two H1 arms is trained as a 30M non embedding parameter decoder under two budgets: equal training bytes (50 MB) and equal compute (3.0e15 FLOPs), eight seeds each. The same depth, width, heads and context are used in every arm.
 
 \textbf{Hypotheses, fixed before the runs} (from the plan): H1, the Urdu tokenizer cuts the FLORES premium by at least 20 percent relative to the multilingual one at the same vocabulary size. H2, at equal FLOPs it lowers held out BPB by at least 1 percent with a confidence interval excluding zero. H3, if equal bytes improves but equal FLOPs does not, the gain is efficiency only, which is a declared and reportable result.
 
@@ -263,7 +263,7 @@ Each of the two H1 arms is trained as a 30M non embedding parameter decoder unde
 \draw[arrow] (bpe) -- (ids);
 \draw[arrow] (ids) -- (dec);
 \end{tikzpicture}
-\caption{How one of our tokenizers turns text into ids and back. The normalizer is inside the tokenizer file, and the byte mapping is what makes the tokenizer lossless.}
+\caption{How one of our tokenizers turns text into ids and back. The normalizer is inside the tokenizer file, and the byte mapping is what makes the tokenizer lossless after normalization.}
 \label{fig:tokenflow}
 \end{figure}
 
@@ -319,20 +319,33 @@ Three Urdu sentences tokenized by our 32k Urdu tokenizer and by the GPT o200k to
 \subsection{The ablation}
 \begin{table}[H]
 \centering
+\small
 \caption{Validation BPB, 30M proxy model, from \texttt{docs/ablation\_results.md} (generated by \texttt{scripts/analyze\_results.py} from \texttt{docs/results/v8}).}
 \begin{tabular}{P{2.6cm} P{1.6cm} P{2.8cm} P{2.8cm}}
 \toprule
 \textbf{Budget} & \textbf{Seed} & \textbf{Urdu 32k} & \textbf{Multilingual 32k} \\
 \midrule
-Equal bytes & 0 & 0.9089 & 0.9384 \\
-Equal bytes & 1 & 0.9088 & 0.9440 \\
-Equal bytes & 2 & 0.9101 & 0.9331 \\
-Equal bytes & mean & 0.9093 & 0.9385 \\
+Equal bytes & 0 & 0.9087 & 0.9384 \\
+Equal bytes & 1 & 0.9093 & 0.9434 \\
+Equal bytes & 2 & 0.9096 & 0.9331 \\
+Equal bytes & 3 & 0.9121 & 0.9347 \\
+Equal bytes & 4 & 0.9140 & 0.9367 \\
+Equal bytes & 5 & 0.9089 & 0.9335 \\
+Equal bytes & 6 & 0.9109 & 0.9328 \\
+Equal bytes & 7 & 0.9120 & 0.9378 \\
+Equal bytes & mean & 0.9107 & 0.9363 \\
+Equal bytes & spread & 0.0053 & 0.0106 \\
 \midrule
-Equal FLOPs & 0 & 0.7953 & 0.8047 \\
-Equal FLOPs & 1 & 0.7919 & 0.8187 \\
-Equal FLOPs & 2 & 0.7975 & 0.7949 \\
-Equal FLOPs & mean & 0.7949 & 0.8061 \\
+Equal FLOPs & 0 & 0.7949 & 0.8047 \\
+Equal FLOPs & 1 & 0.7900 & 0.8171 \\
+Equal FLOPs & 2 & 0.7961 & 0.7955 \\
+Equal FLOPs & 3 & 0.7986 & 0.7956 \\
+Equal FLOPs & 4 & 0.8037 & 0.8065 \\
+Equal FLOPs & 5 & 0.7892 & 0.8059 \\
+Equal FLOPs & 6 & 0.7973 & 0.7970 \\
+Equal FLOPs & 7 & 0.7961 & 0.8020 \\
+Equal FLOPs & mean & 0.7957 & 0.8030 \\
+Equal FLOPs & spread & 0.0145 & 0.0216 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -340,27 +353,27 @@ Equal FLOPs & mean & 0.7949 & 0.8061 \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\linewidth]{figures/fig_training_curves.png}
-\caption{Validation BPB against training step for both arms, three seeds each (thin lines) and their mean (thick). Left: equal bytes. Right: equal FLOPs. Generated by \texttt{scripts/make\_report\_figures.py} from \texttt{docs/results/v8}.}
+\caption{Validation BPB against training step for both arms, eight seeds each (thin lines) and their mean (thick). Left: equal bytes. Right: equal FLOPs. Generated by \texttt{scripts/make\_report\_figures.py} from \texttt{docs/results/v8}.}
 \end{figure}
 
 \subsection{Verdicts}
-The paired differences below are Urdu minus multilingual, with a 95 percent bootstrap interval over the three seeds (the bootstrap is at the seed level because per document losses were not recorded; three seeds is a weak sample).
+The paired differences below are Urdu minus multilingual, with a 95 percent bootstrap interval over the eight seeds (the bootstrap is at the seed level because per document losses were not recorded; eight seeds is still a small sample).
 \begin{itemize}
 \item \textbf{H1 (cost): not applicable as written.} H1 was a 20 percent cut in FLORES premium, and premium is not a valid measure for a monolingual tokenizer because its English baseline is out of distribution (Section~\ref{sec:market}). As a clearly labelled deviation we report a replacement metric instead: at equal bytes the Urdu tokenizer needs 6.0 percent fewer tokens for the same text (7.03M against 7.48M), so it processes about 6 percent more text per unit of compute. This is a token cost result and not a verdict against the 20 percent bar.
-\item \textbf{H2 (quality at equal compute): not established.} The equal FLOPs paired difference is $-0.01121$ ($-1.39$ percent), but with 10{,}000 resamples its 95 percent interval is $(-0.02683, +0.00263)$, which includes zero. The point estimate is in our favour, but three seeds cannot separate it from chance.
-\item \textbf{H3 (decomposition): not triggered.} H3 described the case where only equal bytes improves. Here both budgets favour the Urdu arm on average (equal bytes by 3.11 percent, interval $(-0.03522, -0.02513)$), so the gain is not efficiency only.
+\item \textbf{H2 (quality at equal compute): not supported.} The equal FLOPs paired difference is $-0.00730$ ($-0.91$ percent), with a 95 percent interval from 10{,}000 resamples, $(-0.01457, -0.00122)$, over eight seeds. The interval excludes zero, so the direction favours the Urdu arm, but the effect is below the pre registered 1 percent threshold; these are also 30M proxy runs, not the 70M model named in the plan's decision rule.
+\item \textbf{H3 (decomposition): not triggered.} H3 described the case where only equal bytes improves. Here both budgets favour the Urdu arm on average (equal bytes by 2.74 percent, interval $(-0.02863, -0.02323)$; equal FLOPs by 0.91 percent, interval $(-0.01457, -0.00122)$), so the gain is not efficiency only, although the equal FLOPs gain is below the H2 threshold.
 \end{itemize}
 
 \subsection{What changed after the fix}
-The first grid, run before the embedding initialization fix, showed the Urdu arm losing to the multilingual one and two of three Urdu seeds spiking to BPB 2.3 to 2.8. After the fix both arms are stable (spreads 0.0013 and 0.0109 at equal bytes) and the Urdu arm is better under both budgets. The instability was therefore caused by the initialization bug, not by mixed precision as we first suspected. The pre fix numbers are kept only in git history.
+The first grid, run before the embedding initialization fix, showed the Urdu arm losing to the multilingual one and two of three Urdu seeds spiking to BPB 2.3 to 2.8. After the fix both arms are stable (spreads 0.0053 and 0.0106 at equal bytes, 0.0145 and 0.0216 at equal FLOPs) and the Urdu arm is better on average under both budgets. The instability was therefore caused by the initialization bug, not by mixed precision as we first suspected. The pre fix numbers are kept only in git history.
 
 % ==================== 8. STANDING ====================
 \section{Honest Standing}
 \textbf{What works.} The data pipeline, the lossless tokenizer factory, the metrics harness, the training wrapper with exact resume, the experiment runner and the statistics are implemented and tested. The Urdu tokenizer is measurably more token efficient than a multilingual one at the same vocabulary size, which is the core claim.
-\textbf{What failed.} The first grid (before the initialization fix) failed: the Urdu arm was unstable and lost. After the fix the Urdu arm is ahead on average in both budgets, but the quality hypothesis (H2) is not established: with three seeds its interval includes zero. The multilingual arm is noisier across seeds than the Urdu arm (spread 0.0238 against 0.0057 at equal FLOPs).
+\textbf{What failed.} The first grid (before the initialization fix) failed: the Urdu arm was unstable and lost. After the fix the Urdu arm is ahead on average in both budgets, but the quality hypothesis (H2) is not supported: the equal FLOPs gain is 0.91 percent, below the pre registered 1 percent threshold, even though the interval over eight seeds excludes zero. The multilingual arm is noisier across seeds than the Urdu arm (spread 0.0216 against 0.0145 at equal FLOPs).
 \textbf{What was not done.} The 70M main model, the remaining arms as models, downstream sentiment and grammar tests, human generation ratings, and the gated frontier audit rows. Each is listed with its reason in \texttt{ROADMAP.md}.
-\textbf{Limits.} One scale (30M non embedding parameters), one GPU class, three seeds, one language and one script. The bootstrap is at the seed level because per document losses were not recorded. We cannot claim these results transfer to 1B parameter models.
-\textbf{Future work.} More seeds and per document losses, the 70M comparison, downstream tasks, and the frontier audit for gated models.
+\textbf{Limits.} One scale (30M non embedding parameters), one GPU class, eight seeds, one language and one script. The bootstrap is at the seed level because per document losses were not recorded. We cannot claim these results transfer to 1B parameter models.
+\textbf{Future work.} Per document losses and more seeds, the 70M comparison, downstream tasks, and the frontier audit for gated models.
 
 % ==================== 9. CONTRIBUTIONS ====================
 % The contribution section is filled in by the group before submission.

@@ -1,0 +1,87 @@
+{
+  "run_id": "multi-bpe-32k__proxy-30m__equal_bytes__s6",
+  "tokenizer": "/kaggle/working/Plus/data/tokenizers/multi-bpe-32k",
+  "tokenizer_sha": "5e5593ad138fe2d44b47d5c2a4923db10f05aff7239ae12ac2127bdbf91cf3dd",
+  "model_params_nonemb": 29206080,
+  "model_params_total": 48080448,
+  "seed": 6,
+  "budget": "equal_bytes",
+  "tokens_seen": 7479296,
+  "bytes_seen": 49939421,
+  "flops": 1310645503918080.0,
+  "val_bpb": 0.9328265127345773,
+  "initial_val_bpb": 2.292118883094201,
+  "best_val_bpb": 0.9328265127345773,
+  "val_bpb_by_domain": {
+    "wikipedia": 0.9340588189953454
+  },
+  "train_loss_first": 10.514657974243164,
+  "train_loss_last": 4.1953277587890625,
+  "wall_time_s": 482.2875404000006,
+  "gpu": "Tesla T4",
+  "git_sha": "40d3dc142adaaa47ffa28dba257286033701104d",
+  "config_hash": "6099df7c82e4aebe6f5c3a7bfbfe0eb0dcafcfd5350d96e96a1cc32d244b0bdd",
+  "status": "ok",
+  "val_history": [
+    {
+      "step": 100,
+      "val_bpb": 1.3587185073226171,
+      "train_loss": 6.489811420440674,
+      "lr": 0.000593263497740218
+    },
+    {
+      "step": 200,
+      "val_bpb": 1.134239025511691,
+      "train_loss": 5.078610420227051,
+      "lr": 0.0005522167562072762
+    },
+    {
+      "step": 300,
+      "val_bpb": 1.0592208678425739,
+      "train_loss": 5.191652297973633,
+      "lr": 0.00047885879527599244
+    },
+    {
+      "step": 400,
+      "val_bpb": 1.0183308126284945,
+      "train_loss": 5.214648246765137,
+      "lr": 0.00038258742501223617
+    },
+    {
+      "step": 500,
+      "val_bpb": 0.9861584172284161,
+      "train_loss": 4.6165313720703125,
+      "lr": 0.00027573586789157874
+    },
+    {
+      "step": 600,
+      "val_bpb": 0.9612018558629765,
+      "train_loss": 4.012474060058594,
+      "lr": 0.00017199276283356402
+    },
+    {
+      "step": 700,
+      "val_bpb": 0.9441357900971157,
+      "train_loss": 4.1984543800354,
+      "lr": 8.464852828223844e-05
+    },
+    {
+      "step": 800,
+      "val_bpb": 0.9349495591499822,
+      "train_loss": 4.017737865447998,
+      "lr": 2.4892740886699726e-05
+    },
+    {
+      "step": 900,
+      "val_bpb": 0.9328307894419513,
+      "train_loss": 4.576859951019287,
+      "lr": 3.806507813648885e-07
+    },
+    {
+      "step": 913,
+      "val_bpb": 0.9328265127345773,
+      "train_loss": 4.1953277587890625,
+      "lr": 1.9425045661658476e-09
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "multi-bpe-32k__proxy-30m__equal_bytes__s6",
+  "tokenizer": "multi-bpe-32k",
+  "tokenizer_sha": "5e5593ad138fe2d44b47d5c2a4923db10f05aff7239ae12ac2127bdbf91cf3dd",
+  "model": "proxy-30m",
+  "model_params_nonemb": 29206080,
+  "model_params_total": 48080448,
+  "seed": 6,
+  "budget": "equal_bytes",
+  "tokens_seen": 7479296,
+  "bytes_seen": 49939421,
+  "target_bytes": 50000000,
+  "flops": 1310645503918080.0,
+  "val_bpb": 0.9328265127345773,
+  "val_bpb_by_domain": {
+    "wikipedia": 0.9340588189953454
+  },
+  "train_loss_first": 10.514657974243164,
+  "train_loss_last": 4.1953277587890625,
+  "wall_time_s": 482.9822947939974,
+  "gpu": "Tesla T4",
+  "git_sha": "40d3dc142adaaa47ffa28dba257286033701104d",
+  "config_hash": "6099df7c82e4aebe6f5c3a7bfbfe0eb0dcafcfd5350d96e96a1cc32d244b0bdd",
+  "status": "ok"
+}

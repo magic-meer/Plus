@@ -51,8 +51,10 @@ def main(argv: list[str] | None = None) -> None:
         rel = diff / (sum(m) / len(m)) * 100
         lines += [
             "",
-            f"Paired difference (Urdu minus multilingual): {diff:+.5f} ({rel:+.2f} percent), "
-            f"95 percent bootstrap interval ({lo:+.5f}, {hi:+.5f}) over {len(seeds)} seeds.",
+            (
+                f"Paired difference (Urdu minus multilingual): {diff:+.5f} ({rel:+.2f} percent), "
+                f"95 percent bootstrap interval ({lo:+.5f}, {hi:+.5f}) over {len(seeds)} seeds."
+            ),
             "",
         ]
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")

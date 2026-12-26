@@ -102,23 +102,23 @@ spec.
 ## 6. Figures
 
 ```bash
-.venv/bin/python scripts/make_figures.py --runs runs --out report/figures
+.venv/bin/python scripts/make_report_figures.py
 ```
 
-Writes `fig_1_tokenizer_benchmark.png`, `fig_2_bpb_vs_flops.png` and
-`fig_3_downstream.png`. An empty `runs/` produces clearly labelled placeholders
-instead of an error, so the report always builds.
+Writes `fig_fertility.png`, `fig_bytes_per_token.png` and `fig_training_curves.png`
+into `report/figures/` from `artifacts/tokenizers` and `docs/results/v8`.
 
 ## 7. Report
 
 ```bash
 cd report
-latexmk -pdf main.tex
+latexmk -xelatex main.tex
 latexmk -c main.tex
 cd ..
 mv report/main.pdf report/NLP_Doc_semester_project_Meher_059.pdf
 ```
 
+XeLaTeX is needed to shape the Urdu text with the fonts in `report/fonts/`.
 The course naming rule has no `Project` kind, so the final PDF uses `Doc`.
 `report/figures/` must be populated first.
 

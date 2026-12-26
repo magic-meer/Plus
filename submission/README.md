@@ -6,7 +6,7 @@ Everything else here is evidence for the report.
 | What | Where |
 |---|---|
 | Report (PDF) | `report/NLP_Doc_semester_project_Meher_059.pdf` |
-| Report source | `report/main.tex` (build with `latexmk -lualatex main.tex`; LuaLaTeX is needed for Urdu text) |
+| Report source | `report/main.tex` (build with `latexmk -xelatex main.tex`; XeLaTeX is needed to shape Urdu text with the fonts in `report/fonts/`) |
 | Tokenizer code and config | `src/urdutok/tokenizer/`, `configs/tokenizers.yaml` |
 | Trained tokenizer files | `artifacts/tokenizers/<arm>/tokenizer.json` |
 | Held out evaluation text | `artifacts/eval/urdu_heldout.txt` |
@@ -24,4 +24,4 @@ Everything else here is evidence for the report.
 | Which file each number comes from | `submission/numbers_to_files.md` |
 
 Pinned environment: `pyproject.toml` and `uv.lock`; install with `uv sync`.
-The commit this package describes is tagged `v1.0-submission`.
+The commit this package describes is tagged `v1.0.1-submission`.

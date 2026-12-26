@@ -11,15 +11,15 @@
   "bytes_seen": 49930319,
   "target_bytes": 50000000,
   "flops": 1231690955489280.0,
-  "val_bpb": 0.9089132680962139,
+  "val_bpb": 0.9087196308899829,
   "val_bpb_by_domain": {
-    "wikipedia": 0.909699917667453
+    "wikipedia": 0.9094336508171128
   },
   "train_loss_first": 10.510431289672852,
-  "train_loss_last": 4.383945941925049,
-  "wall_time_s": 454.69633699899987,
+  "train_loss_last": 4.379201889038086,
+  "wall_time_s": 451.52679609899997,
   "gpu": "Tesla T4",
-  "git_sha": "f9b0ea1429a0ea0f4da8378aac7820061356b9ea",
+  "git_sha": "40d3dc142adaaa47ffa28dba257286033701104d",
   "config_hash": "9bfe9d392fe56fbc3513be5176468be5b370c0778a8c06265314d9809acc8dcc",
   "status": "ok"
 }

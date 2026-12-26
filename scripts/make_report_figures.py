@@ -8,7 +8,6 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-
 from tokenizers import Tokenizer
 
 from urdutok.tokenizer import metrics
@@ -55,10 +54,7 @@ def training_curves(results_dir: pathlib.Path, path: pathlib.Path) -> pathlib.Pa
     for ax, budget in zip(axes, budgets):
         for arm, label, color in arms:
             curves = []
-            for seed in range(3):
-                p = results_dir / f"{arm}__proxy-30m__{budget}__s{seed}.train_diagnostics.json"
-                if not p.exists():
-                    continue
+            for p in sorted(results_dir.glob(f"{arm}__proxy-30m__{budget}__s*.train_diagnostics.json")):
                 history = json.loads(p.read_text(encoding="utf-8"))["val_history"]
                 steps = [h["step"] for h in history]
                 values = [h["val_bpb"] for h in history]
